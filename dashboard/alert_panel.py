@@ -1,12 +1,48 @@
 """Unique post-detection Automotive DTC Alert, Signal Fingerprint & Decision Diff panel."""
 from __future__ import annotations
 
+import base64
 import html
+import io
+import wave
+
+import numpy as np
 import plotly.graph_objects as go
 import streamlit as st
 import streamlit.components.v1 as components
 
 from dashboard.theme import get_palette, style_plotly
+
+
+def synthesize_chime_wav(severity: str = "CRITICAL") -> bytes:
+    """Synthesize a crisp automotive cockpit chime as 16-bit mono WAV bytes."""
+    sr = 22050
+    if severity == "CRITICAL":
+        notes = [(880.0, 0.11), (0.0, 0.04), (660.0, 0.11), (0.0, 0.04), (880.0, 0.14)]
+    elif severity == "RECOVERY":
+        notes = [(523.25, 0.10), (0.0, 0.03), (659.25, 0.14)]
+    else:
+        notes = [(660.0, 0.11), (0.0, 0.04), (880.0, 0.13)]
+
+    chunks: list[np.ndarray] = []
+    for freq, dur in notes:
+        n = int(sr * dur)
+        t = np.linspace(0.0, dur, n, endpoint=False)
+        if freq <= 0.0:
+            chunks.append(np.zeros(n, dtype=np.float32))
+        else:
+            env = np.minimum(1.0, t / 0.012) * np.exp(-5.0 * t)
+            tone = 0.38 * np.sin(2.0 * np.pi * freq * t) * env
+            chunks.append(tone.astype(np.float32))
+
+    pcm = (np.concatenate(chunks) * 32767.0).clip(-32768, 32767).astype(np.int16)
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(sr)
+        wf.writeframes(pcm.tobytes())
+    return buf.getvalue()
 
 
 def build_fingerprint_figure(fingerprint: dict[str, float], dtc_code: str, severity: str, mode: str | None = None) -> go.Figure:
@@ -40,30 +76,49 @@ def build_fingerprint_figure(fingerprint: dict[str, float], dtc_code: str, sever
     return style_plotly(fig, mode)
 
 
-def _emit_cockpit_chime(severity: str) -> None:
-    """Synthesize a brief non-intrusive automotive cockpit chime via Web Audio API."""
+def emit_cockpit_chime(severity: str = "WARNING") -> None:
+    """Play synthesized cockpit chime using parent-window AudioContext + HTML5 audio fallback."""
+    wav_b64 = base64.b64encode(synthesize_chime_wav(severity)).decode("ascii")
     freq_seq = "[880, 660, 880]" if severity == "CRITICAL" else "[660, 880]"
     components.html(
         f"""
+        <audio id="zonal_chime_audio" autoplay playsinline src="data:audio/wav;base64,{wav_b64}"></audio>
         <script>
         (function() {{
           try {{
-            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            const a = document.getElementById("zonal_chime_audio");
+            if (a) {{
+              a.volume = 0.75;
+              const p = a.play();
+              if (p && p.catch) p.catch(() => {{}});
+            }}
+          }} catch (e) {{}}
+          try {{
+            const targetWin = (window.parent && window.parent !== window) ? window.parent : window;
+            const AudioCtx = targetWin.AudioContext || targetWin.webkitAudioContext || window.AudioContext || window.webkitAudioContext;
             if (!AudioCtx) return;
-            const ctx = new AudioCtx();
-            const freqs = {freq_seq};
-            freqs.forEach((f, idx) => {{
-              const osc = ctx.createOscillator();
-              const gain = ctx.createGain();
-              osc.type = "sine";
-              osc.frequency.value = f;
-              gain.gain.setValueAtTime(0.06, ctx.currentTime + idx * 0.14);
-              gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.14 + 0.12);
-              osc.connect(gain);
-              gain.connect(ctx.destination);
-              osc.start(ctx.currentTime + idx * 0.14);
-              osc.stop(ctx.currentTime + idx * 0.14 + 0.12);
-            }});
+            const ctx = targetWin.__zonalAudioCtx || new AudioCtx();
+            targetWin.__zonalAudioCtx = ctx;
+            const playSeq = () => {{
+              const freqs = {freq_seq};
+              freqs.forEach((f, idx) => {{
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = "sine";
+                osc.frequency.value = f;
+                gain.gain.setValueAtTime(0.08, ctx.currentTime + idx * 0.14);
+                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.14 + 0.12);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(ctx.currentTime + idx * 0.14);
+                osc.stop(ctx.currentTime + idx * 0.14 + 0.12);
+              }});
+            }};
+            if (ctx.state === "suspended") {{
+              ctx.resume().then(playSeq).catch(() => {{}});
+            }} else {{
+              playSeq();
+            }}
           }} catch (e) {{}}
         }})();
         </script>
@@ -85,11 +140,11 @@ def render_dtc_alert_banner(diag_report: dict, key_prefix: str = "alert") -> Non
     accent_col = "#EF4444" if sev == "CRITICAL" else "#F59E0B"
     icon = "🚨" if sev == "CRITICAL" else "⚠️"
 
-    # Trigger optional cockpit chime only when a new fault signature appears
+    # Trigger cockpit chime when a brand-new fault signature triggers
     current_sigs = {f"{d['fault_code']}::{d['target']}" for d in diagnoses}
     prev_sigs = st.session_state.get("active_alert_signatures", set())
     if current_sigs - prev_sigs and st.session_state.get("cockpit_sound_on", True):
-        _emit_cockpit_chime(sev)
+        emit_cockpit_chime(sev)
     st.session_state["active_alert_signatures"] = current_sigs
 
     col_card, col_fp = st.columns([1.65, 1.0])

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import streamlit as st
 
+from dashboard.alert_panel import emit_cockpit_chime, synthesize_chime_wav
 from dashboard.components import navigate_to, render_reset_confirmation
 from dashboard.experiment_config import render_experiment_config
 from dashboard.fault_lab import render_fault_lab
@@ -85,6 +86,9 @@ def main() -> None:
             key="cockpit_sound_on",
             help="Play a subtle synthesized cockpit alert sound when a new DTC fault triggers.",
         )
+        if st.button("🔔 Test Alert Sound", width="stretch", key="sidebar_test_chime"):
+            emit_cockpit_chime("CRITICAL")
+            st.audio(synthesize_chime_wav("CRITICAL"), format="audio/wav", autoplay=True)
         st.divider()
 
         if st.button("🏠 System Overview", width="stretch", key="nav_home_top"):
