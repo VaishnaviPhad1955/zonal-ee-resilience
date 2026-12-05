@@ -6,7 +6,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from dashboard.alert_panel import render_dtc_alert_banner
+from dashboard.alert_panel import render_alert_management_drawer, render_dtc_alert_banner
 from dashboard.components import (
     render_metric_card,
     render_page_header,
@@ -94,8 +94,10 @@ def render_fault_lab(isim: InteractiveSim, db: DBManager) -> None:
         show_home_btn=True,
     )
 
-    for alert in pop_new_alert_messages(isim)[:3]:
-        st.toast(f"{alert['icon']} [{alert['t_s']:.2f}s] {alert['src']} → {alert['dst']}: {alert['message']}")
+    sync = st.session_state.get("_last_alert_sync")
+    if sync:
+        for al in sync.get("newly_triggered", [])[:3]:
+            st.toast(f"[{al['severity']}] {al['dtc_code']} — {al['affected_zone']} @ t={al['sim_time_s']:.2f}s")
 
     # Top Playback Controls: Start, Pause, Resume, Step, Reset
     st.markdown("#### Simulation Execution Controls")
@@ -104,12 +106,16 @@ def render_fault_lab(isim: InteractiveSim, db: DBManager) -> None:
         if st.button("▶ Start Simulation", width="stretch", key="fl_start"):
             isim.running = True
             isim.paused = False
+            if st.session_state.get("alert_mgr"):
+                st.session_state["alert_mgr"].record_info_event(snap["t_now"], "Simulation Started", "Playback started (silent INFO).")
             isim.step_seconds(1.0)
             st.rerun()
     with b2:
         if st.button("⏸ Pause Simulation", width="stretch", key="fl_pause"):
             isim.paused = True
             isim.running = False
+            if st.session_state.get("alert_mgr"):
+                st.session_state["alert_mgr"].record_info_event(snap["t_now"], "Simulation Paused", "Playback paused by operator (silent INFO).")
             st.rerun()
     with b3:
         if st.button("⏯ Resume Simulation", width="stretch", key="fl_resume"):
@@ -271,10 +277,13 @@ def render_fault_lab(isim: InteractiveSim, db: DBManager) -> None:
         else:
             st.info("Start or step the simulation to visualize real-time CPU load and active service trajectories.")
 
-        # Immediate Automotive DTC Alert & Fault Fingerprint USP
+        # Immediate Automotive DTC Alert & Fault Fingerprint USP (driven by diagnosis engine)
         diag = diagnose_root_causes(isim.sim)
-        if diag["diagnoses"]:
-            render_dtc_alert_banner(diag, key_prefix="fl")
+        alert_mgr = st.session_state.get("alert_mgr")
+        if diag["diagnoses"] or (alert_mgr and alert_mgr.active_incidents):
+            render_dtc_alert_banner(diag, alert_mgr=alert_mgr, key_prefix="fl")
+        if alert_mgr is not None:
+            render_alert_management_drawer(alert_mgr, key_prefix="fl")
 
     # Recorded Fault Events & Simulator Log
     tab_db, tab_simlog = st.tabs(["Recorded Fault Events (SQLite)", "Simulator Execution Log"])

@@ -67,17 +67,17 @@ LIGHT_PALETTE = {
 }
 
 STATUS_STYLE: dict[str, tuple[str, str]] = {
-    "Healthy": ("#10B981", "rgba(16, 185, 129, 0.14)"),
-    "Warning": ("#D97706", "rgba(245, 158, 11, 0.16)"),
-    "Critical": ("#EA580C", "rgba(249, 115, 22, 0.16)"),
-    "Failed": ("#DC2626", "rgba(239, 68, 68, 0.16)"),
+    "Healthy": ("#16A34A", "rgba(22, 163, 74, 0.12)"),
+    "Warning": ("#EA580C", "rgba(234, 88, 12, 0.14)"),
+    "Critical": ("#DC2626", "rgba(220, 38, 38, 0.14)"),
+    "Failed": ("#B91C1C", "rgba(185, 28, 28, 0.16)"),
 }
 
 
 def get_theme_mode() -> str:
-    """Return active UI mode ('dark' or 'light')."""
-    mode = st.session_state.get("theme_mode", "dark")
-    return "light" if mode == "light" else "dark"
+    """Return active UI mode ('light' default for Light Professional, or 'dark')."""
+    mode = st.session_state.get("theme_mode", "light")
+    return "dark" if mode == "dark" else "light"
 
 
 def get_palette(mode: str | None = None) -> dict:

@@ -217,10 +217,14 @@ def main() -> int:
             at2.session_state["bench_active_submode"] == "Performance Results & Evidence" and not at2.exception,
             str(at2.exception),
         )
-        at2.sidebar.radio(key="theme_radio").set_value("Light Mode").run()
-        check("AppTest Light Mode renders Performance Results cleanly", at2.session_state["theme_mode"] == "light" and not at2.exception, str(at2.exception))
+        at2.sidebar.radio(key="theme_radio").set_value("Dark Mode").run()
+        check("AppTest Dark Mode renders Performance Results cleanly", at2.session_state["theme_mode"] == "dark" and not at2.exception, str(at2.exception))
         at2.button(key="hdr_theme_toggle").click().run()
-        check("AppTest Header Dark/Light toggle switches back to Dark Mode", at2.session_state["theme_mode"] == "dark" and not at2.exception, str(at2.exception))
+        check("AppTest Header Dark/Light toggle switches back to Light Mode", at2.session_state["theme_mode"] == "light" and not at2.exception, str(at2.exception))
+        at2.sidebar.selectbox(key="helper_bot_preset").set_value("What is happening right now in the simulation?").run()
+        check("AppTest Project Helper Bot answers live query cleanly", "Live State" in at2.session_state["helper_bot_last_a"] and not at2.exception, str(at2.exception))
+        at2.sidebar.button(key="sidebar_test_chime").click().run()
+        check("AppTest Sidebar Test Alert Sound executes cleanly", not at2.exception, str(at2.exception))
 
     failed = sum(1 for r in RESULTS if not r)
     print(f"\n==== {failed} check(s) failed ({len(RESULTS)} total) ====")

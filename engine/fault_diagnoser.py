@@ -65,7 +65,7 @@ def diagnose_root_causes(sim: Sim) -> dict[str, Any]:
                 {
                     "fault_code": "F5-POWER",
                     "dtc_code": "DTC-P0562",
-                    "severity_level": "CRITICAL",
+                    "severity_level": "FAILED",
                     "category": "Power Domain Outage",
                     "target": f"{pd_id} ({', '.join(zlist)})",
                     "root_cause": (
@@ -111,7 +111,7 @@ def diagnose_root_causes(sim: Sim) -> dict[str, Any]:
                     {
                         "fault_code": "F6-PHYS",
                         "dtc_code": "DTC-U3000",
-                        "severity_level": "CRITICAL",
+                        "severity_level": "FAILED",
                         "category": "Physical Zone / Harness Damage",
                         "target": zlabel,
                         "root_cause": (
@@ -143,7 +143,7 @@ def diagnose_root_causes(sim: Sim) -> dict[str, Any]:
                     {
                         "fault_code": "F4-CTRL",
                         "dtc_code": "DTC-P0600",
-                        "severity_level": "CRITICAL",
+                        "severity_level": "FAILED",
                         "category": "Zone Controller Failure",
                         "target": zlabel,
                         "root_cause": (
@@ -179,7 +179,7 @@ def diagnose_root_causes(sim: Sim) -> dict[str, Any]:
                 {
                     "fault_code": "F3-LINK",
                     "dtc_code": "DTC-U0100",
-                    "severity_level": "WARNING",
+                    "severity_level": "CRITICAL",
                     "category": "Backbone Ethernet Link Isolation",
                     "target": zlabel,
                     "root_cause": (
@@ -235,18 +235,34 @@ def diagnose_root_causes(sim: Sim) -> dict[str, Any]:
                 }
             )
 
-        if sim.alive[zi] and (sim.f2[zi] or cpu >= dp["cpu_shed_pct"] or mem >= dp["mem_shed_pct"]):
-            if mem >= dp["mem_shed_pct"] and cpu < dp["cpu_shed_pct"]:
+        zc = sim.A.zones[zid]
+        fail_temp = sim.P["predictor"]["fail_level"]["temp"]
+        warn_cpu = dp["cpu_clear_pct"]
+        warn_mem = dp["mem_clear_pct"]
+        warn_temp = fail_temp - 20.0
+
+        if sim.alive[zi] and (sim.f2[zi] or cpu >= warn_cpu or mem >= warn_mem or temp >= warn_temp):
+            is_critical = bool(
+                sim.f2[zi]
+                or cpu >= zc.cpu_limit_pct
+                or mem >= zc.mem_limit_pct
+                or temp >= fail_temp - 10.0
+            )
+            sev_lvl = "CRITICAL" if is_critical else "WARNING"
+            if mem >= warn_mem and cpu < warn_cpu:
                 code, dtc, cat = "F2-MEM", "DTC-P0606", "Memory Pressure / OOM Risk"
-                cause = f"{zlabel} memory demand reached {mem:.1f}% (shed threshold {dp['mem_shed_pct']}%), risking OOM kill."
+                cause = f"{zlabel} memory demand reached {mem:.1f}% ({'critical' if is_critical else 'warning'} threshold)."
+            elif temp >= warn_temp and cpu < warn_cpu and mem < warn_mem:
+                code, dtc, cat = "F2-TEMP", "DTC-P0217", "Thermal Threshold Exceedance"
+                cause = f"{zlabel} ECU temperature reached {temp:.1f}°C (threshold {warn_temp:.0f}°C)."
             else:
                 code, dtc, cat = "F2-CPU", "DTC-P0217", "Compute / CPU Saturation"
-                cause = f"{zlabel} CPU reached {cpu:.1f}% (shed threshold {dp['cpu_shed_pct']}%), inflating task response times."
+                cause = f"{zlabel} CPU reached {cpu:.1f}% ({'critical' if is_critical else 'warning'} threshold)."
             diagnoses.append(
                 {
                     "fault_code": code,
                     "dtc_code": dtc,
-                    "severity_level": "WARNING",
+                    "severity_level": sev_lvl,
                     "category": cat,
                     "target": zlabel,
                     "root_cause": cause,
@@ -300,15 +316,17 @@ def diagnose_root_causes(sim: Sim) -> dict[str, Any]:
             )
 
     # 3. Per-service diagnoses (F1 Crash/Hang, F6 Physical I/O Loss)
+    down_crit_svcs = [s for s in sim.S if s.proc in ("CRASHED", "HUNG") and sim.alive[s.home] and s.prio <= 1]
     for s in sim.S:
         zlabel = ZONE_LABELS.get(sim.zids[s.home], sim.zids[s.home])
         if s.proc in ("CRASHED", "HUNG") and sim.alive[s.home]:
             code = "F1-CRASH" if s.proc == "CRASHED" else "F1-HANG"
+            svc_sev = "FAILED" if len(down_crit_svcs) >= 2 and s.prio <= 1 else ("CRITICAL" if s.prio <= 1 else "WARNING")
             diagnoses.append(
                 {
                     "fault_code": code,
                     "dtc_code": "DTC-P1601",
-                    "severity_level": "CRITICAL" if s.prio <= 1 else "WARNING",
+                    "severity_level": svc_sev,
                     "category": f"Software Service {s.proc.title()}",
                     "target": f"{s.id} ({zlabel})",
                     "root_cause": (

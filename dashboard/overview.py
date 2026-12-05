@@ -8,7 +8,7 @@ import plotly.graph_objects as go
 import streamlit as st
 import streamlit.components.v1 as components
 
-from dashboard.alert_panel import render_dtc_alert_banner
+from dashboard.alert_panel import render_alert_management_drawer, render_dtc_alert_banner
 from dashboard.animated_topology import build_animated_topology_html
 from dashboard.components import render_metric_card, render_page_header, status_badge_html
 from dashboard.theme import get_palette, get_theme_mode, style_plotly
@@ -285,9 +285,20 @@ def render_overview(isim: InteractiveSim) -> None:
         show_home_btn=False,
     )
 
-    # Emit real-time toast alerts for newly detected warnings/faults/recoveries
-    for alert in pop_new_alert_messages(isim)[:3]:
-        st.toast(f"{alert['icon']} [{alert['t_s']:.2f}s] {alert['src']} → {alert['dst']}: {alert['message']}")
+    # Emit real-time toast alerts ONLY for newly detected alert events (INFO stays silent)
+    alert_mgr = st.session_state.get("alert_mgr")
+    sync = st.session_state.get("_last_alert_sync")
+    if sync:
+        for al in sync.get("newly_triggered", [])[:3]:
+            st.toast(f"[{al['severity']}] {al['dtc_code']} — {al['affected_zone']} @ t={al['sim_time_s']:.2f}s")
+
+    # Live Automotive DTC Alert Card + Fault Fingerprint + Conventional-vs-Proposed Diff
+    diag_rep = diagnose_root_causes(isim.sim)
+    if diag_rep["diagnoses"] or (alert_mgr and alert_mgr.active_incidents):
+        render_dtc_alert_banner(diag_rep, alert_mgr=alert_mgr, key_prefix="ov")
+
+    if alert_mgr is not None:
+        render_alert_management_drawer(alert_mgr, key_prefix="ov")
 
     # Quick simulation time-step + Live Demo Theater toolbar
     ctrl_c1, ctrl_c2, ctrl_c3, ctrl_c4, ctrl_c5, ctrl_c6 = st.columns([1.0, 1.0, 1.2, 1.4, 1.4, 1.2])
@@ -441,10 +452,7 @@ def render_overview(isim: InteractiveSim) -> None:
             unsafe_allow_html=True,
         )
 
-    # Live Automotive DTC Alert Card + Fault Fingerprint + Conventional-vs-Proposed Diff
-    diag_rep = diagnose_root_causes(isim.sim)
-    if diag_rep["diagnoses"]:
-        render_dtc_alert_banner(diag_rep, key_prefix="ov")
+    # (Alert banner already rendered above via AlertManager)
 
     # Four Zone Detail Cards (Front, Rear, Driver [Controller], Passenger)
     st.markdown("#### Zone Controller Telemetry Cards (Front · Rear · Driver [Controller] · Passenger)")

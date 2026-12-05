@@ -96,6 +96,25 @@ class DBManager:
                     strategy TEXT NOT NULL,
                     notes TEXT
                 );
+
+                CREATE TABLE IF NOT EXISTS alert_events (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    event_id TEXT UNIQUE NOT NULL,
+                    created_at TEXT NOT NULL,
+                    sim_time_s REAL NOT NULL,
+                    dtc_code TEXT NOT NULL,
+                    fault_code TEXT NOT NULL,
+                    fault_category TEXT NOT NULL,
+                    severity TEXT NOT NULL,
+                    affected_zone TEXT NOT NULL,
+                    fault_description TEXT NOT NULL,
+                    sound_pattern TEXT NOT NULL,
+                    acknowledged INTEGER NOT NULL DEFAULT 0,
+                    acknowledged_at TEXT,
+                    resolution_status TEXT NOT NULL DEFAULT 'Active',
+                    recovery_status TEXT NOT NULL DEFAULT 'Monitoring',
+                    is_active INTEGER NOT NULL DEFAULT 1
+                );
                 """
             )
 
@@ -243,3 +262,69 @@ class DBManager:
     def delete_experiment(self, experiment_id: int) -> None:
         with self._connect() as conn:
             conn.execute("DELETE FROM experiments WHERE id = ?", (int(experiment_id),))
+
+    # ---- Cockpit Alert Events --------------------------------------------------------
+    def insert_alert_event(self, alert: dict[str, Any]) -> None:
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO alert_events
+                (event_id, created_at, sim_time_s, dtc_code, fault_code, fault_category,
+                 severity, affected_zone, fault_description, sound_pattern,
+                 acknowledged, acknowledged_at, resolution_status, recovery_status, is_active)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    alert["event_id"],
+                    alert.get("created_at") or self._now_iso(),
+                    float(alert.get("sim_time_s", 0.0)),
+                    alert["dtc_code"],
+                    alert["fault_code"],
+                    alert["fault_category"],
+                    alert["severity"],
+                    alert["affected_zone"],
+                    alert["fault_description"],
+                    alert["sound_pattern"],
+                    int(bool(alert.get("acknowledged", False))),
+                    alert.get("acknowledged_at"),
+                    alert.get("resolution_status", "Active"),
+                    alert.get("recovery_status", "Monitoring"),
+                    int(bool(alert.get("is_active", True))),
+                ),
+            )
+
+    def acknowledge_alert(self, event_id: str) -> None:
+        with self._connect() as conn:
+            conn.execute(
+                "UPDATE alert_events SET acknowledged = 1, acknowledged_at = ? WHERE event_id = ?",
+                (self._now_iso(), event_id),
+            )
+
+    def update_alert_resolution(
+        self,
+        event_id: str,
+        resolution_status: str,
+        recovery_status: str,
+        is_active: bool,
+    ) -> None:
+        with self._connect() as conn:
+            conn.execute(
+                """
+                UPDATE alert_events
+                SET resolution_status = ?, recovery_status = ?, is_active = ?
+                WHERE event_id = ?
+                """,
+                (resolution_status, recovery_status, int(bool(is_active)), event_id),
+            )
+
+    def get_alert_events(self, limit: int = 100) -> pd.DataFrame:
+        with self._connect() as conn:
+            return pd.read_sql_query(
+                "SELECT * FROM alert_events ORDER BY id DESC LIMIT ?",
+                conn,
+                params=(int(limit),),
+            )
+
+    def clear_alert_events(self) -> None:
+        with self._connect() as conn:
+            conn.execute("DELETE FROM alert_events")

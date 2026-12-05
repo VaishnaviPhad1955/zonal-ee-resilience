@@ -5,7 +5,7 @@ import html
 import pandas as pd
 import streamlit as st
 
-from dashboard.alert_panel import render_dtc_alert_banner
+from dashboard.alert_panel import render_alert_management_drawer, render_dtc_alert_banner
 from dashboard.components import render_metric_card, render_page_header, status_badge_html
 from dashboard.theme import get_palette
 from engine.architecture_view import build_architecture_snapshot
@@ -32,10 +32,12 @@ def render_recovery_management(isim: InteractiveSim) -> None:
 
     # ---- PROJECT USP: Multi-Signal Root-Cause Fault Diagnosis Engine ----
     diag = diagnose_root_causes(isim.sim)
+    alert_mgr = st.session_state.get("alert_mgr")
     p = get_palette()
     st.markdown("#### 🧠 Multi-Signal Root-Cause Fault Diagnosis Engine (Project USP)")
+    if diag["diagnoses"] or (alert_mgr and alert_mgr.active_incidents):
+        render_dtc_alert_banner(diag, alert_mgr=alert_mgr, key_prefix="rec")
     if diag["diagnoses"]:
-        render_dtc_alert_banner(diag, key_prefix="rec")
         for d in diag["diagnoses"]:
             st.markdown(
                 f"""
@@ -69,6 +71,9 @@ def render_recovery_management(isim: InteractiveSim) -> None:
             "All 4 zones (Front, Rear, Driver [Controller], Passenger) report nominal 8-signal health vectors — "
             "no active faults diagnosed."
         )
+
+    if alert_mgr is not None:
+        render_alert_management_drawer(alert_mgr, key_prefix="rec")
 
     with st.expander("Live 8-Signal Zone Health Vector H_i(t) = {CPU, MEM, TEMP, RTT, LOSS, HB, CAN, DMR}"):
         st.dataframe(pd.DataFrame(diag["health_vectors"]), width="stretch", hide_index=True)

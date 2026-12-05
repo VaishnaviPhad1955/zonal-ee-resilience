@@ -7,6 +7,7 @@ from dashboard.alert_panel import emit_cockpit_chime, synthesize_chime_wav
 from dashboard.components import navigate_to, render_reset_confirmation
 from dashboard.experiment_config import render_experiment_config
 from dashboard.fault_lab import render_fault_lab
+from dashboard.helper_bot import render_helper_bot
 from dashboard.overview import render_overview
 from dashboard.recovery import render_recovery_management
 from dashboard.results import render_results_analysis
@@ -14,7 +15,9 @@ from dashboard.service_management import render_service_management
 from dashboard.theme import apply_theme, get_theme_mode
 from dashboard.zone_monitoring import render_zone_monitoring
 from database.db_manager import DBManager
+from engine.alert_manager import AlertManager
 from engine.architecture_view import build_architecture_snapshot
+from engine.fault_diagnoser import diagnose_root_causes
 from engine.session_sim import InteractiveSim
 
 PAGES = [
@@ -38,6 +41,12 @@ def _get_db() -> DBManager:
     return st.session_state["db"]
 
 
+def _get_alert_mgr(db: DBManager) -> AlertManager:
+    if "alert_mgr" not in st.session_state:
+        st.session_state["alert_mgr"] = AlertManager(db)
+    return st.session_state["alert_mgr"]
+
+
 def main() -> None:
     st.set_page_config(
         page_title="Zonal E/E Fault-Resilience Platform",
@@ -46,11 +55,11 @@ def main() -> None:
         initial_sidebar_state="expanded",
     )
     if "theme_mode" not in st.session_state:
-        st.session_state["theme_mode"] = "dark"
+        st.session_state["theme_mode"] = "light"
     if "theme_radio" not in st.session_state:
-        st.session_state["theme_radio"] = "Dark Mode" if get_theme_mode() == "dark" else "Light Mode"
+        st.session_state["theme_radio"] = "Light Mode" if get_theme_mode() == "light" else "Dark Mode"
     if st.session_state.pop("_sync_theme_radio", False):
-        st.session_state["theme_radio"] = "Dark Mode" if get_theme_mode() == "dark" else "Light Mode"
+        st.session_state["theme_radio"] = "Light Mode" if get_theme_mode() == "light" else "Dark Mode"
 
     apply_theme(get_theme_mode())
 
@@ -59,6 +68,16 @@ def main() -> None:
 
     isim = _get_sim()
     db = _get_db()
+    alert_mgr = _get_alert_mgr(db)
+
+    # Synchronize AlertManager directly with the live diagnosis engine on every run
+    diag_report = diagnose_root_causes(isim.sim)
+    sync_result = alert_mgr.process_diagnoses(isim.sim, diag_report=diag_report)
+    st.session_state["_last_alert_sync"] = sync_result
+    sound_req = sync_result.get("sound_request")
+    if sound_req is not None:
+        emit_cockpit_chime(sound_req["severity"], volume=alert_mgr.volume)
+
     if "active_page" not in st.session_state:
         st.session_state["active_page"] = "System Overview"
     if "sidebar_nav_radio" not in st.session_state:
@@ -69,26 +88,53 @@ def main() -> None:
     def _on_nav_change() -> None:
         st.session_state["active_page"] = st.session_state["sidebar_nav_radio"]
 
-    # ---- Sidebar Navigation & Live Simulation Session ----
+    def _reset_session() -> None:
+        isim.reset(strategy=isim.strategy, seed=isim.seed, fault_id="FREE")
+        alert_mgr.reset_active_session_view()
+        alert_mgr.record_info_event(0.0, "Simulation Reset", "Telemetry and faults reset to t = 0.0 s (silent INFO).")
+
+    # ---- Sidebar Navigation, Alert Audio Controls & Helper Bot ----
     with st.sidebar:
         st.markdown("## 🚘 Zonal E/E Resilience")
         st.caption("Front · Rear · Driver (Controller) · Passenger")
         st.radio(
             "Theme Mode",
-            ["Dark Mode", "Light Mode"],
+            ["Light Mode", "Dark Mode"],
             horizontal=True,
             key="theme_radio",
             on_change=_on_theme_change,
         )
-        st.toggle(
-            "🔊 Cockpit Alert Chime",
-            value=st.session_state.get("cockpit_sound_on", True),
-            key="cockpit_sound_on",
-            help="Play a subtle synthesized cockpit alert sound when a new DTC fault triggers.",
+
+        # Cockpit Alert Controls
+        alerts_on = st.toggle(
+            "🔊 Enable Cockpit Alerts",
+            value=alert_mgr.alerts_enabled,
+            key="sb_alerts_enabled",
+            help="When disabled, fault detection and SQLite logging continue silently.",
         )
-        if st.button("🔔 Test Alert Sound", width="stretch", key="sidebar_test_chime"):
-            emit_cockpit_chime("CRITICAL")
-            st.audio(synthesize_chime_wav("CRITICAL"), format="audio/wav", autoplay=True)
+        alert_mgr.alerts_enabled = bool(alerts_on)
+
+        ac1, ac2 = st.columns(2)
+        with ac1:
+            if st.button("Unmute" if alert_mgr.muted else "Mute", width="stretch", key="sb_mute_btn"):
+                alert_mgr.muted = not alert_mgr.muted
+                st.rerun()
+        with ac2:
+            if st.button("🔔 Test Sound", width="stretch", key="sidebar_test_chime"):
+                wav = synthesize_chime_wav("CRITICAL", volume=max(0.25, alert_mgr.volume))
+                if wav:
+                    emit_cockpit_chime("CRITICAL", volume=max(0.25, alert_mgr.volume))
+                    st.audio(wav, format="audio/wav", autoplay=True)
+
+        vol_pct = st.slider(
+            "Alert Volume (%)",
+            min_value=0,
+            max_value=100,
+            value=int(round(alert_mgr.volume * 100)),
+            step=5,
+            key="sb_alert_vol",
+        )
+        alert_mgr.volume = vol_pct / 100.0
         st.divider()
 
         if st.button("🏠 System Overview", width="stretch", key="nav_home_top"):
@@ -102,18 +148,21 @@ def main() -> None:
         )
 
         st.divider()
+        render_helper_bot(isim, alert_mgr)
+
+        st.divider()
         st.markdown("#### Live Telemetry Session")
         snap = build_architecture_snapshot(isim.sim)
         st.write(f"**Clock:** `{snap['t_now']:.2f} s / {isim.sim.n * isim.sim.dt:.0f} s`")
         st.write(f"**Strategy:** `{snap['strategy']}`")
         st.write(f"**System Health:** `{snap['system_health']}`")
-        st.write(f"**Active Services:** `{snap['totals']['active']} / {snap['totals']['services']}`")
+        st.write(f"**Active Alerts:** `{len(alert_mgr.active_incidents)}`")
 
         render_reset_confirmation(
             button_label="Reset Simulation Session",
             confirm_key="sidebar_reset",
             warning_text="Reset clock and telemetry back to t = 0.0 s?",
-            on_confirm=lambda: isim.reset(strategy=isim.strategy, seed=isim.seed, fault_id="FREE"),
+            on_confirm=_reset_session,
         )
 
     page = st.session_state["active_page"]
