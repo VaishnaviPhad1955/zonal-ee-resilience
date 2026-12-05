@@ -151,13 +151,13 @@ def main() -> int:
         md_report = _generate_markdown_report(exps_df.iloc[0], runs_df, summary_df)
         check("Phase 4 Markdown report generator produces valid table", "| strategy |" in md_report and "proposed" in md_report)
 
-    # 8. Streamlit AppTest across the streamlined 4-Phase Navigation + Dark/Light Mode
+    # 8. Streamlit AppTest across the M.Tech Platform Modules + Dark/Light Mode
     pages = [
         "System Overview",
-        "Phase 1: Architecture & Services",
-        "Phase 2: Fault Injection Lab",
-        "Phase 3: Root-Cause USP & Recovery",
-        "Phase 4: Compare & Evidence",
+        "Zone & Service Telemetry",
+        "Fault Injection Lab",
+        "Diagnosis & Recovery Engine",
+        "Benchmark & Evidence",
     ]
     at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=25).run()
     check("AppTest initial load (System Overview) succeeds without exception", not at.exception, str(at.exception))
@@ -166,25 +166,25 @@ def main() -> int:
         at.sidebar.radio(key="sidebar_nav_radio").set_value(p).run()
         check(f"AppTest page '{p}' renders without exception", not at.exception, str(at.exception))
 
-    # Exercise Phase 1 zone switch + step
-    at.sidebar.radio(key="sidebar_nav_radio").set_value("Phase 1: Architecture & Services").run()
+    # Exercise Zone & Service Telemetry switch (DRIVER) + step
+    at.sidebar.radio(key="sidebar_nav_radio").set_value("Zone & Service Telemetry").run()
     at.selectbox(key="zm_selected_zone").set_value("DRIVER").run()
     at.button(key="zm_step_5").click().run()
-    check("AppTest Phase 1 Zone switch (DRIVER) + step works", not at.exception, str(at.exception))
+    check("AppTest Zone switch (DRIVER) + step works", not at.exception, str(at.exception))
 
-    # Exercise Phase 2 Fault Lab injection + Pause
-    at.sidebar.radio(key="sidebar_nav_radio").set_value("Phase 2: Fault Injection Lab").run()
+    # Exercise Fault Lab injection + Pause
+    at.sidebar.radio(key="sidebar_nav_radio").set_value("Fault Injection Lab").run()
     at.button(key="fl_inject_btn").click().run()
-    check("AppTest Phase 2 'Inject Fault' button executes cleanly", not at.exception, str(at.exception))
+    check("AppTest Fault Lab 'Inject Fault' button executes cleanly", not at.exception, str(at.exception))
     at.button(key="fl_pause").click().run()
-    check("AppTest Phase 2 'Pause Simulation' executes cleanly", not at.exception, str(at.exception))
+    check("AppTest Fault Lab 'Pause Simulation' executes cleanly", not at.exception, str(at.exception))
 
-    # Exercise Phase 3 Root-Cause USP & Recovery Cycle
-    at.sidebar.radio(key="sidebar_nav_radio").set_value("Phase 3: Root-Cause USP & Recovery").run()
+    # Exercise Diagnosis & Recovery Engine cycle
+    at.sidebar.radio(key="sidebar_nav_radio").set_value("Diagnosis & Recovery Engine").run()
     at.button(key="rec_run_05").click().run()
-    check("AppTest Phase 3 'Run Recovery Cycle' executes cleanly", not at.exception, str(at.exception))
+    check("AppTest Diagnosis & Recovery 'Run Recovery Cycle' executes cleanly", not at.exception, str(at.exception))
 
-    # Exercise Phase 4 Experiment Config -> Results jump & Light/Dark mode toggle
+    # Exercise Benchmark & Evidence Config -> Results jump & Light/Dark mode toggle
     with tempfile.TemporaryDirectory() as tmpdir:
         db2 = DBManager(Path(tmpdir) / "e2e_ui.db")
         cfg2 = {
@@ -209,15 +209,15 @@ def main() -> int:
         at2.session_state["last_sample_traces"] = tr2
         at2.session_state["last_sample_exp_id"] = eid2
         at2.run()
-        at2.sidebar.radio(key="sidebar_nav_radio").set_value("Phase 4: Compare & Evidence").run()
+        at2.sidebar.radio(key="sidebar_nav_radio").set_value("Benchmark & Evidence").run()
         at2.button(key="exp_goto_results").click().run()
         check(
-            "AppTest Phase 4 'View Results' switches to Results & Charts cleanly",
-            at2.session_state["phase4_active_submode"] == "Results, Charts & Report Export" and not at2.exception,
+            "AppTest Benchmark 'Open Performance Results' switches cleanly",
+            at2.session_state["bench_active_submode"] == "Performance Results & Evidence" and not at2.exception,
             str(at2.exception),
         )
         at2.sidebar.radio(key="theme_radio").set_value("Light Mode").run()
-        check("AppTest Light Mode renders Phase 4 Results cleanly", at2.session_state["theme_mode"] == "light" and not at2.exception, str(at2.exception))
+        check("AppTest Light Mode renders Performance Results cleanly", at2.session_state["theme_mode"] == "light" and not at2.exception, str(at2.exception))
         at2.button(key="hdr_theme_toggle").click().run()
         check("AppTest Header Dark/Light toggle switches back to Dark Mode", at2.session_state["theme_mode"] == "dark" and not at2.exception, str(at2.exception))
 

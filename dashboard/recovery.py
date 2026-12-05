@@ -20,10 +20,10 @@ def render_recovery_management(isim: InteractiveSim) -> None:
     rep = inspect_recovery_pipeline(isim.sim)
 
     render_page_header(
-        title="Phase 3: Root-Cause Fault Diagnosis (USP) & Recovery Management",
+        title="Root-Cause Fault Diagnosis & Criticality-Aware Recovery Engine",
         subtitle=(
-            "Multi-signal root-cause diagnosis explaining WHY a zone/service failed, followed by the "
-            "8-stage feasibility-checked reallocation and controlled-degradation pipeline."
+            "Multi-signal fault disambiguation (DTC + 8-signal health vector), 8-stage recovery pipeline, "
+            "6-condition feasibility matrix, and controlled degradation."
         ),
         system_health=snap["system_health"],
         t_now=snap["t_now"],

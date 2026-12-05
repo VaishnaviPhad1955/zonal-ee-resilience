@@ -141,10 +141,10 @@ def render_experiment_config(isim: InteractiveSim, db: DBManager) -> None:
                 )
 
     if st.session_state.get("selected_experiment_id"):
-        if st.button("📊 View Results in Phase 4 Evidence", key="exp_goto_results"):
-            st.session_state["phase4_active_submode"] = "Results, Charts & Report Export"
-            st.session_state["_sync_phase4"] = True
-            navigate_to("Phase 4: Compare & Evidence")
+        if st.button("📊 Open Performance Results & Evidence", key="exp_goto_results"):
+            st.session_state["bench_active_submode"] = "Performance Results & Evidence"
+            st.session_state["_sync_bench"] = True
+            navigate_to("Benchmark & Evidence")
 
     st.divider()
     st.markdown("#### Saved Experiment Configurations & History (SQLite)")

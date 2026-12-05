@@ -187,10 +187,10 @@ def render_results_analysis(isim: InteractiveSim, db: DBManager) -> None:
             "No completed experiment results found yet. Go to **Experiment Configuration** to run a paired "
             "three-strategy simulation suite."
         )
-        if st.button("Go to Experiment Configuration", key="res_goto_exp"):
-            st.session_state["phase4_active_submode"] = "Configure & Run Experiments"
-            st.session_state["_sync_phase4"] = True
-            navigate_to("Phase 4: Compare & Evidence")
+        if st.button("Go to Paired Experiment Setup", key="res_goto_exp"):
+            st.session_state["bench_active_submode"] = "Paired Experiment Setup"
+            st.session_state["_sync_bench"] = True
+            navigate_to("Benchmark & Evidence")
         return
 
     src = st.radio("Select Results Data Source", source_options, horizontal=True, key="res_source")

@@ -1,4 +1,4 @@
-"""Main Streamlit entrypoint aligned to the 4-Phase M.Tech Research Workflow."""
+"""Main Streamlit entrypoint for the Automotive Zonal E/E Fault-Resilience Platform."""
 from __future__ import annotations
 
 import streamlit as st
@@ -18,10 +18,10 @@ from engine.session_sim import InteractiveSim
 
 PAGES = [
     "System Overview",
-    "Phase 1: Architecture & Services",
-    "Phase 2: Fault Injection Lab",
-    "Phase 3: Root-Cause USP & Recovery",
-    "Phase 4: Compare & Evidence",
+    "Zone & Service Telemetry",
+    "Fault Injection Lab",
+    "Diagnosis & Recovery Engine",
+    "Benchmark & Evidence",
 ]
 
 
@@ -70,7 +70,7 @@ def main() -> None:
 
     # ---- Sidebar Navigation & Live Simulation Session ----
     with st.sidebar:
-        st.markdown("## 🚘 Zonal E/E Monitor")
+        st.markdown("## 🚘 Zonal E/E Resilience")
         st.caption("Front · Rear · Driver (Controller) · Passenger")
         st.radio(
             "Theme Mode",
@@ -83,7 +83,7 @@ def main() -> None:
             "🔊 Cockpit Alert Chime",
             value=st.session_state.get("cockpit_sound_on", True),
             key="cockpit_sound_on",
-            help="Play a subtle synthesized cockpit alert sound when a new fault DTC is detected.",
+            help="Play a subtle synthesized cockpit alert sound when a new DTC fault triggers.",
         )
         st.divider()
 
@@ -91,14 +91,14 @@ def main() -> None:
             navigate_to("System Overview")
 
         st.radio(
-            "Research Workflow",
+            "Platform Modules",
             PAGES,
             key="sidebar_nav_radio",
             on_change=_on_nav_change,
         )
 
         st.divider()
-        st.markdown("#### Simulation Session")
+        st.markdown("#### Live Telemetry Session")
         snap = build_architecture_snapshot(isim.sim)
         st.write(f"**Clock:** `{snap['t_now']:.2f} s / {isim.sim.n * isim.sim.dt:.0f} s`")
         st.write(f"**Strategy:** `{snap['strategy']}`")
@@ -116,36 +116,36 @@ def main() -> None:
     try:
         if page == "System Overview":
             render_overview(isim)
-        elif page == "Phase 1: Architecture & Services":
-            tab_z, tab_s = st.tabs(["Zone Telemetry Monitoring", "Service Criticality & Dependencies"])
+        elif page == "Zone & Service Telemetry":
+            tab_z, tab_s = st.tabs(["Zone Telemetry & Headroom", "Service Criticality, I/O & Dependencies"])
             with tab_z:
                 render_zone_monitoring(isim)
             with tab_s:
                 render_service_management(isim)
-        elif page == "Phase 2: Fault Injection Lab":
+        elif page == "Fault Injection Lab":
             render_fault_lab(isim, db)
-        elif page == "Phase 3: Root-Cause USP & Recovery":
+        elif page == "Diagnosis & Recovery Engine":
             render_recovery_management(isim)
-        elif page == "Phase 4: Compare & Evidence":
-            sub_opts = ["Configure & Run Experiments", "Results, Charts & Report Export"]
-            if "phase4_active_submode" not in st.session_state:
-                st.session_state["phase4_active_submode"] = sub_opts[0]
-            if "phase4_submode_radio" not in st.session_state:
-                st.session_state["phase4_submode_radio"] = st.session_state["phase4_active_submode"]
-            if st.session_state.pop("_sync_phase4", False):
-                st.session_state["phase4_submode_radio"] = st.session_state["phase4_active_submode"]
+        elif page == "Benchmark & Evidence":
+            sub_opts = ["Paired Experiment Setup", "Performance Results & Evidence"]
+            if "bench_active_submode" not in st.session_state:
+                st.session_state["bench_active_submode"] = sub_opts[0]
+            if "bench_submode_radio" not in st.session_state:
+                st.session_state["bench_submode_radio"] = st.session_state["bench_active_submode"]
+            if st.session_state.pop("_sync_bench", False):
+                st.session_state["bench_submode_radio"] = st.session_state["bench_active_submode"]
 
-            def _on_phase4_change() -> None:
-                st.session_state["phase4_active_submode"] = st.session_state["phase4_submode_radio"]
+            def _on_bench_change() -> None:
+                st.session_state["bench_active_submode"] = st.session_state["bench_submode_radio"]
 
             st.radio(
-                "Phase 4 View",
+                "Evaluation Workspace",
                 sub_opts,
                 horizontal=True,
-                key="phase4_submode_radio",
-                on_change=_on_phase4_change,
+                key="bench_submode_radio",
+                on_change=_on_bench_change,
             )
-            if st.session_state["phase4_active_submode"] == "Configure & Run Experiments":
+            if st.session_state["bench_active_submode"] == "Paired Experiment Setup":
                 render_experiment_config(isim, db)
             else:
                 render_results_analysis(isim, db)

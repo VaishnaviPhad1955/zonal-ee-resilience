@@ -502,15 +502,12 @@ def render_overview(isim: InteractiveSim) -> None:
                 unsafe_allow_html=True,
             )
 
-    with st.expander("Architecture & Research Guide (For Non-Automotive Readers)"):
+    with st.expander("Architectural Constraints & Fault-Containment Reference"):
         st.markdown(
             """
-            - **Four Zonal Controllers (`Z1 FL`, `Z2 FR`, `Z3 RL`, `Z4 RR`)**: Execute vehicle software services and interface directly with local sensors/actuators.
-            - **Central Supervisor (`CVC`)**: Monitors zone heartbeats (`100 ms`), classifies faults (`F1`–`F6`), checks target feasibility, orchestrates software reallocation, and hosts degraded fallback modes.
-            - **Physical vs. Software Boundary**: Software functions can migrate across healthy zones, **but physical sensors, actuators, single-wired harnesses, and power domains cannot be relocated by software**:
-              - **Class A (Software-Only)**: Movable to any capable healthy zone.
-              - **Class B (Dual-Wired I/O)**: Wheel-speed sensors are dual-wired (`FL ↔ FR`, `RL ↔ RR`), allowing safe migration if one controller fails.
-              - **Class C (Single-Wired I/O)**: Physical I/O is lost with the zone, so the system enters a defined **Controlled Degradation** mode rather than claiming false recovery.
+            - **Four Physical Zones (`Front`, `Rear`, `Driver [Controller]`, `Passenger`)**: Aggregate local sensors, actuators, and real-time software tasks connected to the **Central Supervisor (`CVC`)** over `1000BASE-T1` Ethernet (`100 ms` heartbeat) plus an out-of-band CAN side-channel.
+            - **Multi-Signal Root-Cause Disambiguation**: Separates Ethernet link isolation (`F3-LINK`, CAN alive) from ECU failure (`F4-CTRL`, CAN dead), multi-zone power loss (`F5-POWER`), resource saturation (`F2`), software faults (`F1`), and physical I/O loss (`F6`).
+            - **Hardware vs. Software Boundary**: Only software functions migrate; physical sensors, single-wired harnesses (`Class C`), and power feeds cannot be restored by software relocation and instead transition to deterministic **Controlled Degradation**.
             """
         )
 
