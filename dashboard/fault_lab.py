@@ -14,6 +14,7 @@ from dashboard.components import (
 from dashboard.theme import style_plotly
 from database.db_manager import DBManager
 from engine.architecture_view import ZONE_LABELS, build_architecture_snapshot
+from engine.fault_diagnoser import diagnose_root_causes
 from engine.message_bus import pop_new_alert_messages
 from engine.session_sim import InteractiveSim
 
@@ -44,15 +45,17 @@ def _live_health_chart(history: list[dict]) -> go.Figure:
     """Plot all 4 zones' CPU and active service counts over live simulation time."""
     df = pd.DataFrame(history)
     fig = go.Figure()
-    colors = {"FL": "#22D3EE", "FR": "#38BDF8", "RL": "#A78BFA", "RR": "#10B981"}
-    for zid, col in colors.items():
+    palette = ["#22D3EE", "#38BDF8", "#A78BFA", "#10B981"]
+    zcols = [c for c in df.columns if c.endswith("_cpu")]
+    for idx, col_name in enumerate(zcols):
+        zid = col_name.replace("_cpu", "")
         fig.add_trace(
             go.Scatter(
                 x=df["t_s"],
-                y=df[f"{zid}_cpu"],
+                y=df[col_name],
                 mode="lines",
                 name=f"{zid} CPU (%)",
-                line=dict(color=col, width=2),
+                line=dict(color=palette[idx % len(palette)], width=2),
             )
         )
     fig.add_trace(
@@ -157,7 +160,7 @@ def render_fault_lab(isim: InteractiveSim, db: DBManager) -> None:
         st.markdown("#### Fault Injection Panel")
         target_zone = st.selectbox(
             "Target Zone",
-            ["FL", "FR", "RL", "RR"],
+            [z.id for z in snap["zones"]],
             format_func=lambda zid: ZONE_LABELS.get(zid, zid),
             key="fl_target_zone",
         )
@@ -266,6 +269,15 @@ def render_fault_lab(isim: InteractiveSim, db: DBManager) -> None:
             st.plotly_chart(_live_health_chart(isim.history), width="stretch", config={"displayModeBar": False})
         else:
             st.info("Start or step the simulation to visualize real-time CPU load and active service trajectories.")
+
+        # Immediate Root-Cause Diagnosis USP summary
+        diag = diagnose_root_causes(isim.sim)
+        if diag["diagnoses"]:
+            d0 = diag["diagnoses"][0]
+            st.warning(
+                f"**🧠 Root-Cause Diagnosis ({d0['fault_code']} · {d0['confidence_pct']}%):** "
+                f"{d0['root_cause']} *(Go to **Phase 3: Root-Cause USP & Recovery** for full evidence.)*"
+            )
 
     # Recorded Fault Events & Simulator Log
     tab_db, tab_simlog = st.tabs(["Recorded Fault Events (SQLite)", "Simulator Execution Log"])

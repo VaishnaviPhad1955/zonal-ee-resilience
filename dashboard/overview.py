@@ -12,6 +12,7 @@ from dashboard.animated_topology import build_animated_topology_html
 from dashboard.components import render_metric_card, render_page_header, status_badge_html
 from dashboard.theme import get_palette, get_theme_mode, style_plotly
 from engine.architecture_view import STATUS_COLORS, build_architecture_snapshot
+from engine.fault_diagnoser import diagnose_root_causes
 from engine.message_bus import (
     extract_active_flows,
     extract_protocol_messages,
@@ -27,40 +28,28 @@ def _build_architecture_figure(snapshot: dict, mode: str | None = None) -> go.Fi
     links = snapshot["links"]
     sup = snapshot["supervisor"]
 
-    # Zone boxes placed on left & right of the central vehicle silhouette
-    zone_coords = {
-        "FL": (-1.18, 0.78),
-        "FR": (1.18, 0.78),
-        "RL": (-1.18, -0.78),
-        "RR": (1.18, -0.78),
-    }
-    anchor_coords = {
-        "FL": (-0.42, 0.62),
-        "FR": (0.42, 0.62),
-        "RL": (-0.42, -0.62),
-        "RR": (0.42, -0.62),
-    }
+    # Zone positions from config/architecture.yaml (FRONT=(0,1), REAR=(0,-1), DRIVER=(-1,0), PASSENGER=(1,0))
+    zone_coords = {z.id: (z.pos[0] * 1.18, z.pos[1] * 0.92) for z in snapshot["zones"]}
+    anchor_coords = {z.id: (z.pos[0] * 0.42, z.pos[1] * 0.62) for z in snapshot["zones"]}
 
     fig = go.Figure()
 
     # 1. Top-down vehicle silhouette in the center
-    # Outer chassis body
     fig.add_shape(
         type="rect",
         x0=-0.42,
-        y0=-1.02,
+        y0=-0.72,
         x1=0.42,
-        y1=1.02,
+        y1=0.72,
         line=dict(color=p["car_stroke"], width=2.4),
         fillcolor=p["car_fill"],
         layer="below",
     )
-    # Four wheels
     for wx0, wy0, wx1, wy1 in [
-        (-0.48, 0.45, -0.42, 0.80),
-        (0.42, 0.45, 0.48, 0.80),
-        (-0.48, -0.80, -0.42, -0.45),
-        (0.42, -0.80, 0.48, -0.45),
+        (-0.48, 0.30, -0.42, 0.56),
+        (0.42, 0.30, 0.48, 0.56),
+        (-0.48, -0.56, -0.42, -0.30),
+        (0.42, -0.56, 0.48, -0.30),
     ]:
         fig.add_shape(
             type="rect",
@@ -72,40 +61,12 @@ def _build_architecture_figure(snapshot: dict, mode: str | None = None) -> go.Fi
             fillcolor=p["text_muted"],
             layer="below",
         )
-    # Windshield & rear glass
-    fig.add_shape(
-        type="rect",
-        x0=-0.30,
-        y0=0.35,
-        x1=0.30,
-        y1=0.68,
-        line=dict(color=p["car_stroke"], width=1.2),
-        fillcolor=p["car_glass"],
-        layer="below",
-    )
-    fig.add_shape(
-        type="rect",
-        x0=-0.28,
-        y0=-0.72,
-        x1=0.28,
-        y1=-0.48,
-        line=dict(color=p["car_stroke"], width=1.2),
-        fillcolor=p["car_glass"],
-        layer="below",
-    )
     fig.add_annotation(
         x=0.0,
-        y=1.18,
-        text="▲ FRONT (1000BASE-T1 Backbone)",
+        y=1.34,
+        text="▲ FRONT OF VEHICLE (1000BASE-T1 Zonal Backbone)",
         showarrow=False,
         font=dict(size=10.5, color=p["accent"]),
-    )
-    fig.add_annotation(
-        x=0.0,
-        y=-1.18,
-        text="REAR AXLE",
-        showarrow=False,
-        font=dict(size=9.5, color=p["text_muted"]),
     )
 
     # 2. Backbone links (Zone <-> CVC) and Dual-Wired I/O cross-links
@@ -262,7 +223,7 @@ def _build_architecture_figure(snapshot: dict, mode: str | None = None) -> go.Fi
         height=440,
         margin=dict(l=8, r=8, t=16, b=10),
         xaxis=dict(range=[-1.95, 1.95], visible=False, fixedrange=True),
-        yaxis=dict(range=[-1.35, 1.35], visible=False, fixedrange=True),
+        yaxis=dict(range=[-1.48, 1.48], visible=False, fixedrange=True),
     )
     return style_plotly(fig, mode)
 
@@ -272,7 +233,7 @@ def _build_performance_overview(history: list[dict], total_services: int, mode: 
     p = get_palette(mode)
     df = pd.DataFrame(history)
     df["avail_pct"] = (df["active_services"] + df["degraded_services"]) / max(total_services, 1) * 100.0
-    df["mean_cpu"] = df[["FL_cpu", "FR_cpu", "RL_cpu", "RR_cpu"]].mean(axis=1)
+    df["mean_cpu"] = df[[c for c in df.columns if c.endswith("_cpu")]].mean(axis=1)
 
     fig = go.Figure()
     fig.add_trace(
@@ -342,17 +303,17 @@ def render_overview(isim: InteractiveSim) -> None:
             isim.reset(strategy=isim.strategy, seed=isim.seed, fault_id="FREE")
             st.rerun()
     with ctrl_c4:
-        if st.button("▶ Demo: FL Controller Loss", width="stretch", key="ov_demo_ctrl"):
+        if st.button("▶ Demo: Driver Controller Loss", width="stretch", key="ov_demo_ctrl"):
             isim.reset(strategy="proposed", seed=1000, fault_id="FREE")
             isim.step_seconds(1.5)
-            isim.inject_fault_now("ctrl_fail", "FL", severity="Critical", duration_s=None)
+            isim.inject_fault_now("ctrl_fail", "DRIVER", severity="Critical", duration_s=None)
             isim.demo_active = True
             st.rerun()
     with ctrl_c5:
-        if st.button("▶ Demo: FL CPU Overload", width="stretch", key="ov_demo_cpu"):
+        if st.button("▶ Demo: Front Link Isolation (USP)", width="stretch", key="ov_demo_cpu"):
             isim.reset(strategy="proposed", seed=1000, fault_id="FREE")
             isim.step_seconds(1.5)
-            isim.inject_fault_now("cpu_overload", "FL", severity="High", duration_s=15.0, intensity={"extra_cpu_pct": 70.0, "ramp_s": 1.5})
+            isim.inject_fault_now("link_down", "FRONT", severity="High", duration_s=12.0)
             isim.demo_active = True
             st.rerun()
     with ctrl_c6:
@@ -479,8 +440,17 @@ def render_overview(isim: InteractiveSim) -> None:
             unsafe_allow_html=True,
         )
 
-    # Four Zone Detail Cards (Z1 - Z4) + Central Supervisor Summary
-    st.markdown("#### Zone Controller Telemetry Cards (Z1 – Z4)")
+    # Live Root-Cause Diagnosis USP Alert Banner when any fault is detected
+    diag_rep = diagnose_root_causes(isim.sim)
+    if diag_rep["diagnoses"]:
+        top_d = diag_rep["diagnoses"][0]
+        st.warning(
+            f"**🧠 Root-Cause Diagnosis ({top_d['fault_code']} · {top_d['confidence_pct']}% confidence) — {top_d['target']}:** "
+            f"{top_d['root_cause']} | **Action:** {top_d['recommended_action']}"
+        )
+
+    # Four Zone Detail Cards (Front, Rear, Driver [Controller], Passenger)
+    st.markdown("#### Zone Controller Telemetry Cards (Front · Rear · Driver [Controller] · Passenger)")
     zcols = st.columns(4)
     for col, z in zip(zcols, snap["zones"]):
         border_col = STATUS_COLORS.get(z.status, p["accent"])

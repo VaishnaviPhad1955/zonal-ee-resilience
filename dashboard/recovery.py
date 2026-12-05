@@ -8,6 +8,7 @@ import streamlit as st
 from dashboard.components import render_metric_card, render_page_header, status_badge_html
 from dashboard.theme import get_palette
 from engine.architecture_view import build_architecture_snapshot
+from engine.fault_diagnoser import diagnose_root_causes
 from engine.recovery_inspector import evaluate_feasibility_matrix, inspect_recovery_pipeline
 from engine.session_sim import InteractiveSim
 
@@ -18,15 +19,59 @@ def render_recovery_management(isim: InteractiveSim) -> None:
     rep = inspect_recovery_pipeline(isim.sim)
 
     render_page_header(
-        title="Recovery Management — 8-Stage Criticality-Aware Pipeline",
+        title="Phase 3: Root-Cause Fault Diagnosis (USP) & Recovery Management",
         subtitle=(
-            "Inspect live fault classification, 6-condition recovery feasibility checks, "
-            "criticality-aware target scoring, reallocation, and controlled degradation."
+            "Multi-signal root-cause diagnosis explaining WHY a zone/service failed, followed by the "
+            "8-stage feasibility-checked reallocation and controlled-degradation pipeline."
         ),
         system_health=snap["system_health"],
         t_now=snap["t_now"],
         show_home_btn=True,
     )
+
+    # ---- PROJECT USP: Multi-Signal Root-Cause Fault Diagnosis Engine ----
+    diag = diagnose_root_causes(isim.sim)
+    p = get_palette()
+    st.markdown("#### 🧠 Multi-Signal Root-Cause Fault Diagnosis Engine (Project USP)")
+    if diag["diagnoses"]:
+        for d in diag["diagnoses"]:
+            st.markdown(
+                f"""
+                <div class="ee-zone-card" style="border-left: 4px solid #F59E0B;">
+                    <div class="ee-card-header">
+                        <span style="font-weight:700;font-size:0.98rem;color:{p['text_primary']};">
+                            [{html.escape(d['fault_code'])}] {html.escape(d['category'])} — {html.escape(d['target'])}
+                        </span>
+                        <span class="ee-badge" style="color:#10B981;background:rgba(16,185,129,0.14);">
+                            Confidence: {d['confidence_pct']}%
+                        </span>
+                    </div>
+                    <div style="font-size:0.86rem;color:{p['text_primary']};margin-bottom:4px;">
+                        <b>Why It Failed:</b> {html.escape(d['root_cause'])}
+                    </div>
+                    <div style="font-size:0.82rem;color:{p['accent']};margin-bottom:4px;">
+                        <b>Disambiguation Proof:</b> {html.escape(d['distinguishing_rule'])}
+                    </div>
+                    <div style="font-size:0.79rem;color:{p['text_muted']};margin-bottom:4px;">
+                        <b>Evidence Signature:</b> <code>{html.escape(d['evidence'])}</code>
+                    </div>
+                    <div style="font-size:0.82rem;color:#10B981;font-weight:600;">
+                        <b>Prescribed Recovery:</b> {html.escape(d['recommended_action'])}
+                    </div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+    else:
+        st.success(
+            "All 4 zones (Front, Rear, Driver [Controller], Passenger) report nominal 8-signal health vectors — "
+            "no active faults diagnosed."
+        )
+
+    with st.expander("Live 8-Signal Zone Health Vector H_i(t) = {CPU, MEM, TEMP, RTT, LOSS, HB, CAN, DMR}"):
+        st.dataframe(pd.DataFrame(diag["health_vectors"]), width="stretch", hide_index=True)
+
+    st.divider()
 
     # Action Bar
     a1, a2, a3, a4 = st.columns([1.4, 1.4, 1.4, 2.2])
@@ -54,7 +99,6 @@ def render_recovery_management(isim: InteractiveSim) -> None:
     # 8-Stage Pipeline Visual Cards (2 rows of 4 stages)
     st.markdown("#### 8-Stage Recovery Pipeline State")
     stage_colors = {"Completed": "Healthy", "Active": "Warning", "Standby": "Healthy"}
-    p = get_palette()
     for row_start in (0, 4):
         cols = st.columns(4)
         for col, stg in zip(cols, rep["stages"][row_start : row_start + 4]):

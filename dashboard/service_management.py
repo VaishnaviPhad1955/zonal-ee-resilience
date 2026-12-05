@@ -85,10 +85,11 @@ def render_service_management(isim: InteractiveSim) -> None:
             key="sm_cls_filter",
         )
     with f3:
+        all_zids = [z.id for z in snap["zones"]]
         zone_filter = st.multiselect(
             "Filter by Home Zone",
-            ["FL", "FR", "RL", "RR"],
-            default=["FL", "FR", "RL", "RR"],
+            all_zids,
+            default=all_zids,
             key="sm_zone_filter",
         )
 

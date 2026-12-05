@@ -1,30 +1,30 @@
-# Service manifest. Periods, priorities, WCETs and wiring are PROTOTYPE ASSUMPTIONS
-# (taken from the dissertation working document) and must be declared as such.
+# Service manifest for the 4-zone architecture (FRONT, REAR, DRIVER [Controller], PASSENGER).
+# Periods, priorities, WCETs and wiring are PROTOTYPE ASSUMPTIONS.
 #
-# recoverability class (derived from the fields below, see zonal/model.py):
+# recoverability class:
 #   A  software only          -> can run on any capable healthy zone
 #   B  I/O dual-wired         -> can run elsewhere AND still reach its I/O through io_alt_zone
 #   C  I/O single-wired       -> compute can move, physical I/O is lost with its zone -> degrade
 #
 # priority: P0 critical ... P4 lowest.  backup: none | cold | warm | hot
 services:
-  # ---- Front Left ---------------------------------------------------------
-  - {id: wheel_fl,  zone: FL, priority: P0, period_ms: 10,   deadline_ms: 10,   wcet_ms: 1.5,  cpu_pct: 6, mem_pct: 4, stateful: true,  state_kb: 32,  io_zone: FL, io_alt_zone: FR, needs: [WHEEL], backup: hot,  max_downtime_ms: 100,  degraded_mode: use_other_wheel_speeds}
-  - {id: lamp_fl,   zone: FL, priority: P1, period_ms: 20,   deadline_ms: 20,   wcet_ms: 2.0,  cpu_pct: 4, mem_pct: 3, stateful: true,  state_kb: 16,  io_zone: FL, io_alt_zone: null, needs: [LIGHT], backup: warm, max_downtime_ms: 500,  degraded_mode: reduced_lighting}
-  - {id: door_fl,   zone: FL, priority: P2, period_ms: 50,   deadline_ms: 50,   wcet_ms: 3.0,  cpu_pct: 2, mem_pct: 2, stateful: false, state_kb: 4,   io_zone: FL, io_alt_zone: null, needs: [GEN],   backup: cold, max_downtime_ms: 2000, degraded_mode: manual_lock}
-  - {id: diag_fl,   zone: FL, priority: P4, period_ms: 1000, deadline_ms: 1000, wcet_ms: 20.0, cpu_pct: 4, mem_pct: 5, stateful: true,  state_kb: 64,  io_zone: null, io_alt_zone: null, needs: [GEN],  backup: none, max_downtime_ms: 60000, degraded_mode: terminate}
-  # ---- Front Right --------------------------------------------------------
-  - {id: wheel_fr,  zone: FR, priority: P0, period_ms: 10,   deadline_ms: 10,   wcet_ms: 1.5,  cpu_pct: 6, mem_pct: 4, stateful: true,  state_kb: 32,  io_zone: FR, io_alt_zone: FL, needs: [WHEEL], backup: hot,  max_downtime_ms: 100,  degraded_mode: use_other_wheel_speeds}
-  - {id: lamp_fr,   zone: FR, priority: P1, period_ms: 20,   deadline_ms: 20,   wcet_ms: 2.0,  cpu_pct: 4, mem_pct: 3, stateful: true,  state_kb: 16,  io_zone: FR, io_alt_zone: null, needs: [LIGHT], backup: warm, max_downtime_ms: 500,  degraded_mode: reduced_lighting}
-  - {id: door_fr,   zone: FR, priority: P2, period_ms: 50,   deadline_ms: 50,   wcet_ms: 3.0,  cpu_pct: 2, mem_pct: 2, stateful: false, state_kb: 4,   io_zone: FR, io_alt_zone: null, needs: [GEN],   backup: cold, max_downtime_ms: 2000, degraded_mode: manual_lock}
-  - {id: temp_mon,  zone: FR, priority: P2, period_ms: 100,  deadline_ms: 100,  wcet_ms: 4.0,  cpu_pct: 2, mem_pct: 2, stateful: true,  state_kb: 8,   io_zone: FR, io_alt_zone: null, needs: [GEN],   backup: cold, max_downtime_ms: 2000, degraded_mode: last_known_value}
-  # ---- Rear Left ----------------------------------------------------------
-  - {id: wheel_rl,  zone: RL, priority: P0, period_ms: 10,   deadline_ms: 10,   wcet_ms: 1.5,  cpu_pct: 6, mem_pct: 4, stateful: true,  state_kb: 32,  io_zone: RL, io_alt_zone: RR, needs: [WHEEL], backup: hot,  max_downtime_ms: 100,  degraded_mode: use_other_wheel_speeds}
-  - {id: lamp_rl,   zone: RL, priority: P1, period_ms: 20,   deadline_ms: 20,   wcet_ms: 2.0,  cpu_pct: 4, mem_pct: 3, stateful: true,  state_kb: 16,  io_zone: RL, io_alt_zone: null, needs: [LIGHT], backup: warm, max_downtime_ms: 500,  degraded_mode: reduced_lighting}
-  - {id: door_rl,   zone: RL, priority: P2, period_ms: 50,   deadline_ms: 50,   wcet_ms: 3.0,  cpu_pct: 2, mem_pct: 2, stateful: false, state_kb: 4,   io_zone: RL, io_alt_zone: null, needs: [GEN],   backup: cold, max_downtime_ms: 2000, degraded_mode: manual_lock}
-  - {id: comfort,   zone: RL, priority: P3, period_ms: 500,  deadline_ms: 500,  wcet_ms: 15.0, cpu_pct: 5, mem_pct: 6, stateful: false, state_kb: 24,  io_zone: null, io_alt_zone: null, needs: [GEN],  backup: none, max_downtime_ms: 30000, degraded_mode: suspend}
-  # ---- Rear Right ---------------------------------------------------------
-  - {id: wheel_rr,  zone: RR, priority: P0, period_ms: 10,   deadline_ms: 10,   wcet_ms: 1.5,  cpu_pct: 6, mem_pct: 4, stateful: true,  state_kb: 32,  io_zone: RR, io_alt_zone: RL, needs: [WHEEL], backup: hot,  max_downtime_ms: 100,  degraded_mode: use_other_wheel_speeds}
-  - {id: lamp_rr,   zone: RR, priority: P1, period_ms: 20,   deadline_ms: 20,   wcet_ms: 2.0,  cpu_pct: 4, mem_pct: 3, stateful: true,  state_kb: 16,  io_zone: RR, io_alt_zone: null, needs: [LIGHT], backup: warm, max_downtime_ms: 500,  degraded_mode: reduced_lighting}
-  - {id: door_rr,   zone: RR, priority: P2, period_ms: 50,   deadline_ms: 50,   wcet_ms: 3.0,  cpu_pct: 2, mem_pct: 2, stateful: false, state_kb: 4,   io_zone: RR, io_alt_zone: null, needs: [GEN],   backup: cold, max_downtime_ms: 2000, degraded_mode: manual_lock}
-  - {id: infotain,  zone: RR, priority: P4, period_ms: 0,    deadline_ms: 0,    wcet_ms: 0.0,  cpu_pct: 10, mem_pct: 12, stateful: false, state_kb: 0,  io_zone: null, io_alt_zone: null, needs: [GEN], backup: none, max_downtime_ms: 600000, degraded_mode: terminate}
+  # ---- Front Zone (PD1) ---------------------------------------------------
+  - {id: wheel_front,     zone: FRONT,     priority: P0, period_ms: 10,   deadline_ms: 10,   wcet_ms: 1.5,  cpu_pct: 6, mem_pct: 4, stateful: true,  state_kb: 32, io_zone: FRONT,     io_alt_zone: REAR,      needs: [WHEEL], backup: hot,  max_downtime_ms: 100,   degraded_mode: use_other_wheel_speeds}
+  - {id: lamp_front,      zone: FRONT,     priority: P1, period_ms: 20,   deadline_ms: 20,   wcet_ms: 2.0,  cpu_pct: 4, mem_pct: 3, stateful: true,  state_kb: 16, io_zone: FRONT,     io_alt_zone: null,      needs: [LIGHT], backup: warm, max_downtime_ms: 500,   degraded_mode: reduced_lighting}
+  - {id: door_front,      zone: FRONT,     priority: P2, period_ms: 50,   deadline_ms: 50,   wcet_ms: 3.0,  cpu_pct: 2, mem_pct: 2, stateful: false, state_kb: 4,  io_zone: FRONT,     io_alt_zone: null,      needs: [GEN],   backup: cold, max_downtime_ms: 2000,  degraded_mode: manual_lock}
+  - {id: diag_front,      zone: FRONT,     priority: P4, period_ms: 1000, deadline_ms: 1000, wcet_ms: 20.0, cpu_pct: 4, mem_pct: 5, stateful: true,  state_kb: 64, io_zone: null,      io_alt_zone: null,      needs: [GEN],   backup: none, max_downtime_ms: 60000, degraded_mode: terminate}
+  # ---- Driver Zone — Primary Controller (PD1) -----------------------------
+  - {id: wheel_driver,    zone: DRIVER,    priority: P0, period_ms: 10,   deadline_ms: 10,   wcet_ms: 1.5,  cpu_pct: 6, mem_pct: 4, stateful: true,  state_kb: 32, io_zone: DRIVER,    io_alt_zone: PASSENGER, needs: [WHEEL], backup: hot,  max_downtime_ms: 100,   degraded_mode: use_other_wheel_speeds}
+  - {id: lamp_driver,     zone: DRIVER,    priority: P1, period_ms: 20,   deadline_ms: 20,   wcet_ms: 2.0,  cpu_pct: 4, mem_pct: 3, stateful: true,  state_kb: 16, io_zone: DRIVER,    io_alt_zone: null,      needs: [LIGHT], backup: warm, max_downtime_ms: 500,   degraded_mode: reduced_lighting}
+  - {id: door_driver,     zone: DRIVER,    priority: P2, period_ms: 50,   deadline_ms: 50,   wcet_ms: 3.0,  cpu_pct: 2, mem_pct: 2, stateful: false, state_kb: 4,  io_zone: DRIVER,    io_alt_zone: null,      needs: [GEN],   backup: cold, max_downtime_ms: 2000,  degraded_mode: manual_lock}
+  - {id: temp_mon,        zone: DRIVER,    priority: P2, period_ms: 100,  deadline_ms: 100,  wcet_ms: 4.0,  cpu_pct: 2, mem_pct: 2, stateful: true,  state_kb: 8,  io_zone: DRIVER,    io_alt_zone: null,      needs: [GEN],   backup: cold, max_downtime_ms: 2000,  degraded_mode: last_known_value}
+  # ---- Rear Zone (PD2) ----------------------------------------------------
+  - {id: wheel_rear,      zone: REAR,      priority: P0, period_ms: 10,   deadline_ms: 10,   wcet_ms: 1.5,  cpu_pct: 6, mem_pct: 4, stateful: true,  state_kb: 32, io_zone: REAR,      io_alt_zone: FRONT,     needs: [WHEEL], backup: hot,  max_downtime_ms: 100,   degraded_mode: use_other_wheel_speeds}
+  - {id: lamp_rear,       zone: REAR,      priority: P1, period_ms: 20,   deadline_ms: 20,   wcet_ms: 2.0,  cpu_pct: 4, mem_pct: 3, stateful: true,  state_kb: 16, io_zone: REAR,      io_alt_zone: null,      needs: [LIGHT], backup: warm, max_downtime_ms: 500,   degraded_mode: reduced_lighting}
+  - {id: door_rear,       zone: REAR,      priority: P2, period_ms: 50,   deadline_ms: 50,   wcet_ms: 3.0,  cpu_pct: 2, mem_pct: 2, stateful: false, state_kb: 4,  io_zone: REAR,      io_alt_zone: null,      needs: [GEN],   backup: cold, max_downtime_ms: 2000,  degraded_mode: manual_lock}
+  - {id: comfort,         zone: REAR,      priority: P3, period_ms: 500,  deadline_ms: 500,  wcet_ms: 15.0, cpu_pct: 5, mem_pct: 6, stateful: false, state_kb: 24, io_zone: null,      io_alt_zone: null,      needs: [GEN],   backup: none, max_downtime_ms: 30000, degraded_mode: suspend}
+  # ---- Passenger Zone (PD2) -----------------------------------------------
+  - {id: wheel_passenger, zone: PASSENGER, priority: P0, period_ms: 10,   deadline_ms: 10,   wcet_ms: 1.5,  cpu_pct: 6, mem_pct: 4, stateful: true,  state_kb: 32, io_zone: PASSENGER, io_alt_zone: DRIVER,    needs: [WHEEL], backup: hot,  max_downtime_ms: 100,   degraded_mode: use_other_wheel_speeds}
+  - {id: lamp_passenger,  zone: PASSENGER, priority: P1, period_ms: 20,   deadline_ms: 20,   wcet_ms: 2.0,  cpu_pct: 4, mem_pct: 3, stateful: true,  state_kb: 16, io_zone: PASSENGER, io_alt_zone: null,      needs: [LIGHT], backup: warm, max_downtime_ms: 500,   degraded_mode: reduced_lighting}
+  - {id: door_passenger,  zone: PASSENGER, priority: P2, period_ms: 50,   deadline_ms: 50,   wcet_ms: 3.0,  cpu_pct: 2, mem_pct: 2, stateful: false, state_kb: 4,  io_zone: PASSENGER, io_alt_zone: null,      needs: [GEN],   backup: cold, max_downtime_ms: 2000,  degraded_mode: manual_lock}
+  - {id: infotain,        zone: PASSENGER, priority: P4, period_ms: 0,    deadline_ms: 0,    wcet_ms: 0.0,  cpu_pct: 10, mem_pct: 12, stateful: false, state_kb: 0, io_zone: null,     io_alt_zone: null,      needs: [GEN],   backup: none, max_downtime_ms: 600000, degraded_mode: terminate}

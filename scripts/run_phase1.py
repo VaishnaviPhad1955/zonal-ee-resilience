@@ -67,7 +67,7 @@ def fig_impact(S):
 
 def fig_baseline(A, ts):
     fig, axs = plt.subplots(3, 1, figsize=(10, 7.5), sharex=True)
-    col = {"FL": "#2e86c1", "FR": "#e67e22", "RL": "#27ae60", "RR": "#8e44ad"}
+    col = {"FRONT": "#2e86c1", "REAR": "#27ae60", "DRIVER": "#e67e22", "PASSENGER": "#8e44ad"}
     for z in A.zones:
         axs[0].plot(ts.t_s, ts[f"{z}_cpu"], lw=0.8, color=col[z], label=z)
         axs[1].plot(ts.t_s, ts[f"{z}_mem"], lw=0.8, color=col[z])

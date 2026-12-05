@@ -13,6 +13,10 @@ from zonal.config import Arch
 from zonal.sim import CVC, DEG, FULL, IMP, NONE, POL, Sim
 
 ZONE_LABELS: dict[str, str] = {
+    "FRONT": "Front Zone",
+    "REAR": "Rear Zone",
+    "DRIVER": "Driver Zone (Controller)",
+    "PASSENGER": "Passenger Zone",
     "FL": "Z1 - Front Left",
     "FR": "Z2 - Front Right",
     "RL": "Z3 - Rear Left",

@@ -60,17 +60,11 @@ def render_experiment_config(isim: InteractiveSim, db: DBManager) -> None:
                 format_func=lambda fid: f"{fid} ({faults[fid]['kind']})",
             )
         with c2:
+            zone_targets = [z.id for z in isim.arch.zones.values()]
+            pds = sorted({z.power_domain for z in isim.arch.zones.values()})
             fault_target = st.selectbox(
                 "Fault Target",
-                [
-                    "Random (Paired Seed)",
-                    "FL",
-                    "FR",
-                    "RL",
-                    "RR",
-                    "PD1",
-                    "PD2",
-                ],
+                ["Random (Paired Seed)", *zone_targets, *pds],
                 help="Random (Paired Seed) draws the exact same target across all strategies for each seed.",
             )
             fault_severity = st.select_slider(
@@ -147,8 +141,10 @@ def render_experiment_config(isim: InteractiveSim, db: DBManager) -> None:
                 )
 
     if st.session_state.get("selected_experiment_id"):
-        if st.button("📊 View Results in Results & Analysis", key="exp_goto_results"):
-            navigate_to("Results & Analysis")
+        if st.button("📊 View Results in Phase 4 Evidence", key="exp_goto_results"):
+            st.session_state["phase4_active_submode"] = "Results, Charts & Report Export"
+            st.session_state["_sync_phase4"] = True
+            navigate_to("Phase 4: Compare & Evidence")
 
     st.divider()
     st.markdown("#### Saved Experiment Configurations & History (SQLite)")

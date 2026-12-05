@@ -6,6 +6,7 @@ from .architecture_view import (
     classify_zone_health,
 )
 from .experiment_service import STRATEGY_LABELS, build_fault_spec, run_experiment_suite
+from .fault_diagnoser import diagnose_root_causes
 from .message_bus import extract_active_flows, extract_protocol_messages, pop_new_alert_messages
 from .recovery_inspector import (
     PIPELINE_STAGES,
@@ -23,6 +24,7 @@ __all__ = [
     "build_architecture_snapshot",
     "build_fault_spec",
     "classify_zone_health",
+    "diagnose_root_causes",
     "evaluate_feasibility_matrix",
     "extract_active_flows",
     "extract_protocol_messages",

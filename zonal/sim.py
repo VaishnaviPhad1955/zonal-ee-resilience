@@ -21,7 +21,16 @@ import numpy as np
 NONE, FULL, DEG, POL, IMP = 0, 1, 2, 3, 4          # output state codes
 CVC = -1                                           # host index of the central computer
 STRATS = ("none", "conventional", "proposed", "proposed_pred")
-PARTNER = {"FL": "FR", "FR": "FL", "RL": "RR", "RR": "RL"}
+PARTNER = {
+    "FRONT": "REAR",
+    "REAR": "FRONT",
+    "DRIVER": "PASSENGER",
+    "PASSENGER": "DRIVER",
+    "FL": "FR",
+    "FR": "FL",
+    "RL": "RR",
+    "RR": "RL",
+}
 
 
 def lognorm(mean, cv, z):

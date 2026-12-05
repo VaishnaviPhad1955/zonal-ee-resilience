@@ -19,7 +19,7 @@ for z in A.zones.values():
 
 # wrong specification must be rejected
 bad = config.load()
-bad.services["wheel_fl"].wcet_ms = 99
+bad.services["wheel_front"].wcet_ms = 99
 try:
     config.validate(bad); ok = False
 except AssertionError:
@@ -27,15 +27,15 @@ except AssertionError:
 check(ok, "validator rejects WCET > deadline")
 
 # static impact: hand-checkable cases
-T = model.failure_impact(A, "controller", "FL").set_index("service")
-check(T.loc["wheel_fl", "outcome"] == "relocate_alt_io", "FL controller loss: wheel_fl recoverable via dual-wired I/O on FR")
-check(T.loc["lamp_fl", "outcome"] == "degrade_io_lost", "FL controller loss: single-wired lamp cannot be recovered by migration")
-check(T.loc["diag_fl", "outcome"] == "relocate", "FL controller loss: software-only diagnostics relocatable")
-P = model.failure_impact(A, "physical", "FL").set_index("service")
-check(P.loc["wheel_fl", "outcome"] == "degrade_io_lost", "physical damage: dual-wiring does NOT save the sensor in the damaged region")
+T = model.failure_impact(A, "controller", "FRONT").set_index("service")
+check(T.loc["wheel_front", "outcome"] == "relocate_alt_io", "FRONT controller loss: wheel_front recoverable via dual-wired I/O on REAR")
+check(T.loc["lamp_front", "outcome"] == "degrade_io_lost", "FRONT controller loss: single-wired lamp cannot be recovered by migration")
+check(T.loc["diag_front", "outcome"] == "relocate", "FRONT controller loss: software-only diagnostics relocatable")
+P = model.failure_impact(A, "physical", "FRONT").set_index("service")
+check(P.loc["wheel_front", "outcome"] == "degrade_io_lost", "physical damage: dual-wiring does NOT save the sensor in the damaged region")
 check(set(model.failure_impact(A, "power", "PD1").service) == {s.id for s in A.services.values() if A.zones[s.zone].power_domain == "PD1"},
       "power domain PD1 takes down exactly the zones on PD1")
-N = model.failure_impact(A, "network", "FR")
+N = model.failure_impact(A, "network", "DRIVER")
 check((N.outcome == "local_fallback").all(), "network fault: zone isolated, no migration claimed")
 
 # healthy baseline

@@ -1,10 +1,10 @@
-# Four-zone reference architecture (research prototype).
+# Four-zone reference architecture (Front, Rear, Driver [Primary Controller], Passenger).
 # Every number is an EXPERIMENTAL ASSUMPTION, not an OEM requirement.
 # Replace with measured values from your testbed before making quantitative claims.
 architecture:
-  name: four-zone-reference
+  name: four-zone-driver-controller
   central:
-    name: CVC                    # central vehicle computer
+    name: CVC                    # central vehicle supervisor / fallback host
     cpu_limit_pct: 85
     mem_limit_pct: 85
   network:
@@ -15,10 +15,10 @@ architecture:
     heartbeat_period_ms: 100
     heartbeat_jitter_ms: 0.10
   zones:
-    - {id: FL, name: Front Left,  pos: [-1,  1], ambient_c: 45, power_domain: PD1, capabilities: [GEN, DSP, LIGHT, WHEEL]}
-    - {id: FR, name: Front Right, pos: [ 1,  1], ambient_c: 45, power_domain: PD2, capabilities: [GEN, DSP, LIGHT, WHEEL]}
-    - {id: RL, name: Rear Left,   pos: [-1, -1], ambient_c: 35, power_domain: PD1, capabilities: [GEN, LIGHT, WHEEL]}
-    - {id: RR, name: Rear Right,  pos: [ 1, -1], ambient_c: 35, power_domain: PD2, capabilities: [GEN, LIGHT, WHEEL]}
+    - {id: FRONT,     name: Front Zone,                pos: [ 0,  1], ambient_c: 45, power_domain: PD1, capabilities: [GEN, DSP, LIGHT, WHEEL]}
+    - {id: REAR,      name: Rear Zone,                 pos: [ 0, -1], ambient_c: 35, power_domain: PD2, capabilities: [GEN, LIGHT, WHEEL]}
+    - {id: DRIVER,    name: Driver Zone (Controller),  pos: [-1,  0], ambient_c: 40, power_domain: PD1, capabilities: [GEN, DSP, LIGHT, WHEEL]}
+    - {id: PASSENGER, name: Passenger Zone,            pos: [ 1,  0], ambient_c: 40, power_domain: PD2, capabilities: [GEN, LIGHT, WHEEL]}
   zone_defaults:
     cpu_limit_pct: 85
     mem_limit_pct: 85

@@ -188,7 +188,9 @@ def render_results_analysis(isim: InteractiveSim, db: DBManager) -> None:
             "three-strategy simulation suite."
         )
         if st.button("Go to Experiment Configuration", key="res_goto_exp"):
-            navigate_to("Experiment Configuration")
+            st.session_state["phase4_active_submode"] = "Configure & Run Experiments"
+            st.session_state["_sync_phase4"] = True
+            navigate_to("Phase 4: Compare & Evidence")
         return
 
     src = st.radio("Select Results Data Source", source_options, horizontal=True, key="res_source")
