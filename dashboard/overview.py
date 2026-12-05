@@ -8,6 +8,7 @@ import plotly.graph_objects as go
 import streamlit as st
 import streamlit.components.v1 as components
 
+from dashboard.alert_panel import render_dtc_alert_banner
 from dashboard.animated_topology import build_animated_topology_html
 from dashboard.components import render_metric_card, render_page_header, status_badge_html
 from dashboard.theme import get_palette, get_theme_mode, style_plotly
@@ -440,14 +441,10 @@ def render_overview(isim: InteractiveSim) -> None:
             unsafe_allow_html=True,
         )
 
-    # Live Root-Cause Diagnosis USP Alert Banner when any fault is detected
+    # Live Automotive DTC Alert Card + Fault Fingerprint + Conventional-vs-Proposed Diff
     diag_rep = diagnose_root_causes(isim.sim)
     if diag_rep["diagnoses"]:
-        top_d = diag_rep["diagnoses"][0]
-        st.warning(
-            f"**🧠 Root-Cause Diagnosis ({top_d['fault_code']} · {top_d['confidence_pct']}% confidence) — {top_d['target']}:** "
-            f"{top_d['root_cause']} | **Action:** {top_d['recommended_action']}"
-        )
+        render_dtc_alert_banner(diag_rep, key_prefix="ov")
 
     # Four Zone Detail Cards (Front, Rear, Driver [Controller], Passenger)
     st.markdown("#### Zone Controller Telemetry Cards (Front · Rear · Driver [Controller] · Passenger)")

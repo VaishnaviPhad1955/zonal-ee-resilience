@@ -2,10 +2,9 @@
 
 Given the live health vector of each zone:
     H_i(t) = {CPU_i, MEM_i, TEMP_i, RTT_i, LOSS_i, HB_i, CAN_i, DMR_i}
-this module determines *why* a zone or service failed, distinguishes look-alike
-faults (e.g., Ethernet link isolation vs. ECU crash, single-ECU crash vs.
-power-domain outage, software fault vs. physical I/O damage), and explains the
-exact evidence signature and recovery prescription.
+this module determines *why* a zone or service failed, assigns an automotive
+Diagnostic Trouble Code (DTC), computes a 6-signal fault fingerprint, compares
+Conventional vs. Proposed recovery behavior, and prescribes the exact recovery action.
 """
 from __future__ import annotations
 
@@ -14,6 +13,32 @@ from typing import Any
 from zonal.sim import Sim
 
 from engine.architecture_view import ZONE_LABELS
+
+
+def _zone_fingerprint(sim: Sim, zi: int, io_override: float = 0.0) -> dict[str, float]:
+    """Compute normalized 0-100 anomaly fingerprint across 6 diagnostic dimensions."""
+    cpu, mem, temp, rtt, loss = (float(x) for x in sim.meas[zi])
+    alive = sim.alive[zi]
+    hb_score = min(100.0, (sim.hb_miss[zi] / max(sim.P["detect"]["central_hb_miss"], 1)) * 100.0)
+    if sim.link_down[zi]:
+        hb_score = 100.0
+    can_score = 0.0 if alive else 100.0
+    cpu_score = min(100.0, max(0.0, (cpu - 35.0) / 55.0 * 100.0))
+    mem_score = min(100.0, max(0.0, (mem - 35.0) / 55.0 * 100.0))
+    temp_score = min(100.0, max(0.0, (temp - 55.0) / 45.0 * 100.0))
+    net_score = min(100.0, max((rtt - 1.0) / 19.0 * 100.0, (loss * 100.0) / 10.0 * 100.0))
+    if sim.link_down[zi]:
+        net_score = 100.0
+    if io_override > 0:
+        hb_score = max(hb_score, io_override)
+    return {
+        "CPU Load": round(cpu_score, 1),
+        "Mem Pressure": round(mem_score, 1),
+        "Thermal": round(temp_score, 1),
+        "Network": round(net_score, 1),
+        "Eth HB Loss": round(hb_score, 1),
+        "CAN Dead": round(can_score, 1),
+    }
 
 
 def diagnose_root_causes(sim: Sim) -> dict[str, Any]:
@@ -35,10 +60,12 @@ def diagnose_root_causes(sim: Sim) -> dict[str, Any]:
         if len(zlist) >= 2:
             power_diagnosed_zones.update(zlist)
             zi0 = sim.zi[zlist[0]]
-            cpu, mem, temp, rtt, loss = (float(x) for x in sim.meas[zi0])
+            cpu, mem, temp, _, _ = (float(x) for x in sim.meas[zi0])
             diagnoses.append(
                 {
                     "fault_code": "F5-POWER",
+                    "dtc_code": "DTC-P0562",
+                    "severity_level": "CRITICAL",
                     "category": "Power Domain Outage",
                     "target": f"{pd_id} ({', '.join(zlist)})",
                     "root_cause": (
@@ -49,10 +76,18 @@ def diagnose_root_causes(sim: Sim) -> dict[str, Any]:
                         "Correlated multi-zone dropout on a single power domain separates F5 Power Loss "
                         "from single-ECU F4 Controller Failure."
                     ),
+                    "conventional_behavior": (
+                        "Attempts blind fixed-partner failover even if partner zone shares the dead power domain."
+                    ),
+                    "proposed_usp_behavior": (
+                        "Detects multi-zone PD outage; moves only Class A/B services to surviving power domain "
+                        "& degrades Class C on CVC."
+                    ),
                     "evidence": (
                         f"HB misses={sim.hb_miss[zi0]}, CAN=DEAD, Affected Zones={len(zlist)}, "
                         f"Last CPU={cpu:.1f}%, Last Temp={temp:.1f}°C"
                     ),
+                    "fingerprint": _zone_fingerprint(sim, zi0),
                     "confidence_pct": 98,
                     "recommended_action": (
                         "Reallocate dual-wired (Class B) & software-only (Class A) services to surviving "
@@ -67,9 +102,7 @@ def diagnose_root_causes(sim: Sim) -> dict[str, Any]:
         cpu, mem, temp, rtt, loss = (float(x) for x in sim.meas[zi])
         loss_pct = loss * 100.0
         hosted = [s for s in sim.S if s.host == zi]
-        mean_dmr = (
-            sum(s.pmiss for s in hosted) / len(hosted) * 100.0 if hosted else 0.0
-        )
+        mean_dmr = sum(s.pmiss for s in hosted) / len(hosted) * 100.0 if hosted else 0.0
         can_state = "ALIVE" if sim.alive[zi] else "DEAD"
 
         if not sim.alive[zi] and zid not in power_diagnosed_zones:
@@ -77,6 +110,8 @@ def diagnose_root_causes(sim: Sim) -> dict[str, Any]:
                 diagnoses.append(
                     {
                         "fault_code": "F6-PHYS",
+                        "dtc_code": "DTC-U3000",
+                        "severity_level": "CRITICAL",
                         "category": "Physical Zone / Harness Damage",
                         "target": zlabel,
                         "root_cause": (
@@ -84,10 +119,18 @@ def diagnose_root_causes(sim: Sim) -> dict[str, Any]:
                             "and dual-wired taps in that physical region are damaged."
                         ),
                         "distinguishing_rule": (
-                            "Physical damage signature: Ethernet HB=LOST, CAN=DEAD, and local physical "
+                            "Physical damage signature: Ethernet HB=LOST, CAN=DEAD, and damaged physical "
                             "region flags prevent false recovery claims via migration."
                         ),
+                        "conventional_behavior": (
+                            "Fails to recognize destroyed sensors/wiring and waits up to 60 s or claims unsafe backup."
+                        ),
+                        "proposed_usp_behavior": (
+                            "Blocks impossible I/O migrations; relocates only Class A software & activates "
+                            "safe Controlled Degradation."
+                        ),
                         "evidence": f"HB=LOST ({sim.hb_miss[zi]}), CAN={can_state}, PhysDamage=True",
+                        "fingerprint": _zone_fingerprint(sim, zi),
                         "confidence_pct": 97,
                         "recommended_action": (
                             "Relocate only pure software (Class A) services; switch I/O-dependent services "
@@ -99,6 +142,8 @@ def diagnose_root_causes(sim: Sim) -> dict[str, Any]:
                 diagnoses.append(
                     {
                         "fault_code": "F4-CTRL",
+                        "dtc_code": "DTC-P0600",
+                        "severity_level": "CRITICAL",
                         "category": "Zone Controller Failure",
                         "target": zlabel,
                         "root_cause": (
@@ -109,14 +154,22 @@ def diagnose_root_causes(sim: Sim) -> dict[str, Any]:
                             "CAN=DEAD isolates ECU failure (F4) from Ethernet link failure (F3); "
                             "single-zone impact isolates it from F5 Power Loss."
                         ),
+                        "conventional_behavior": (
+                            "Uses fixed partner backup without CPU/I/O feasibility check; single-wired services stall."
+                        ),
+                        "proposed_usp_behavior": (
+                            "Promotes dual-wired P0 wheel standby via I/O check & transitions single-wired "
+                            "services to CVC Degraded Mode in <0.4 s."
+                        ),
                         "evidence": (
                             f"HB misses={sim.hb_miss[zi]}, CAN={can_state}, "
                             f"Last CPU={cpu:.1f}%, Last Temp={temp:.1f}°C"
                         ),
+                        "fingerprint": _zone_fingerprint(sim, zi),
                         "confidence_pct": 96,
                         "recommended_action": (
-                            "Promote hot/warm standbys for Class B dual-wired services (e.g. wheel speed), "
-                            "relocate Class A services, and degrade Class C services on CVC."
+                            "Promote hot/warm standbys for Class B dual-wired services, relocate Class A services, "
+                            "and degrade Class C services on CVC."
                         ),
                     }
                 )
@@ -125,6 +178,8 @@ def diagnose_root_causes(sim: Sim) -> dict[str, Any]:
             diagnoses.append(
                 {
                     "fault_code": "F3-LINK",
+                    "dtc_code": "DTC-U0100",
+                    "severity_level": "WARNING",
                     "category": "Backbone Ethernet Link Isolation",
                     "target": zlabel,
                     "root_cause": (
@@ -135,7 +190,14 @@ def diagnose_root_causes(sim: Sim) -> dict[str, Any]:
                         "USP Disambiguation: (Ethernet HB=LOST AND CAN=ALIVE) proves a link fault (F3), "
                         "preventing unnecessary failover / duplicate instances."
                     ),
+                    "conventional_behavior": (
+                        "Sees 3 missed Ethernet heartbeats -> FALSELY declares ECU dead & triggers duplicate failover."
+                    ),
+                    "proposed_usp_behavior": (
+                        "Checks CAN=ALIVE -> proves ECU is healthy, prevents false failover & triggers safe local fallback."
+                    ),
                     "evidence": f"HB misses={sim.hb_miss[zi]}, CAN=ALIVE, LinkDown=True",
+                    "fingerprint": _zone_fingerprint(sim, zi),
                     "confidence_pct": 99,
                     "recommended_action": (
                         "Hold migration (no false failover); command local autonomous fallback on the zone."
@@ -148,6 +210,8 @@ def diagnose_root_causes(sim: Sim) -> dict[str, Any]:
             diagnoses.append(
                 {
                     "fault_code": "F3-NET",
+                    "dtc_code": "DTC-U0401",
+                    "severity_level": "WARNING",
                     "category": f"Network Degradation ({sub})",
                     "target": zlabel,
                     "root_cause": (
@@ -158,7 +222,14 @@ def diagnose_root_causes(sim: Sim) -> dict[str, Any]:
                         "Elevated RTT/Loss with healthy CPU/Memory and intact heartbeat isolates F3 Network "
                         "degradation from F2 Compute Overload."
                     ),
+                    "conventional_behavior": (
+                        "Ignores RTT/loss threshold exceedance -> control loops suffer continuous deadline misses."
+                    ),
+                    "proposed_usp_behavior": (
+                        "Detects sustained RTT/loss exceedance -> switches affected loops to local fallback & restores cleanly."
+                    ),
                     "evidence": f"RTT={rtt:.2f}ms (thr {dp['rtt_thr_ms']}), Loss={loss_pct:.1f}%, DMR={mean_dmr:.1f}%",
+                    "fingerprint": _zone_fingerprint(sim, zi),
                     "confidence_pct": 94,
                     "recommended_action": "Enable local zone fallback for time-critical loops until link clears.",
                 }
@@ -166,14 +237,16 @@ def diagnose_root_causes(sim: Sim) -> dict[str, Any]:
 
         if sim.alive[zi] and (sim.f2[zi] or cpu >= dp["cpu_shed_pct"] or mem >= dp["mem_shed_pct"]):
             if mem >= dp["mem_shed_pct"] and cpu < dp["cpu_shed_pct"]:
-                code, cat = "F2-MEM", "Memory Pressure / OOM Risk"
+                code, dtc, cat = "F2-MEM", "DTC-P0606", "Memory Pressure / OOM Risk"
                 cause = f"{zlabel} memory demand reached {mem:.1f}% (shed threshold {dp['mem_shed_pct']}%), risking OOM kill."
             else:
-                code, cat = "F2-CPU", "Compute / CPU Saturation"
+                code, dtc, cat = "F2-CPU", "DTC-P0217", "Compute / CPU Saturation"
                 cause = f"{zlabel} CPU reached {cpu:.1f}% (shed threshold {dp['cpu_shed_pct']}%), inflating task response times."
             diagnoses.append(
                 {
                     "fault_code": code,
+                    "dtc_code": dtc,
+                    "severity_level": "WARNING",
                     "category": cat,
                     "target": zlabel,
                     "root_cause": cause,
@@ -181,7 +254,14 @@ def diagnose_root_causes(sim: Sim) -> dict[str, Any]:
                         "Intact HB + normal RTT/Loss paired with CPU/Memory threshold exceedance isolates "
                         "F2 Resource Overload from F3 Network and F4 Controller faults."
                     ),
+                    "conventional_behavior": (
+                        "No priority shedding -> critical P0/P1 services face deadline misses or blind OOM kills."
+                    ),
+                    "proposed_usp_behavior": (
+                        "Sheds P3/P4 low-priority services first and evacuates Class A/B tasks if headroom stays critical."
+                    ),
                     "evidence": f"CPU={cpu:.1f}%, Mem={mem:.1f}%, Temp={temp:.1f}°C, DMR={mean_dmr:.1f}%",
+                    "fingerprint": _zone_fingerprint(sim, zi),
                     "confidence_pct": 95,
                     "recommended_action": (
                         "Controlled Degradation: shed P3/P4 non-critical services first; if still overloaded, "
@@ -194,6 +274,8 @@ def diagnose_root_causes(sim: Sim) -> dict[str, Any]:
             diagnoses.append(
                 {
                     "fault_code": "F4-PRED",
+                    "dtc_code": "DTC-P0218",
+                    "severity_level": "WARNING",
                     "category": "Predictive Thermal / Load Pre-Failure",
                     "target": zlabel,
                     "root_cause": (
@@ -204,7 +286,14 @@ def diagnose_root_causes(sim: Sim) -> dict[str, Any]:
                         "Sustained upward trend over prediction window W precedes heartbeat timeout, "
                         "enabling zero-downtime proactive migration."
                     ),
+                    "conventional_behavior": (
+                        "Reacts only AFTER the controller crashes (misses 3 heartbeats)."
+                    ),
+                    "proposed_usp_behavior": (
+                        "Raises early pre-failure warning & proactively migrates movable services before crash."
+                    ),
                     "evidence": f"Temp={temp:.1f}°C, CPU={cpu:.1f}%, Alarm=ACTIVE",
+                    "fingerprint": _zone_fingerprint(sim, zi),
                     "confidence_pct": 91,
                     "recommended_action": "Proactively migrate Class A/B services off the degrading zone before crash.",
                 }
@@ -218,6 +307,8 @@ def diagnose_root_causes(sim: Sim) -> dict[str, Any]:
             diagnoses.append(
                 {
                     "fault_code": code,
+                    "dtc_code": "DTC-P1601",
+                    "severity_level": "CRITICAL" if s.prio <= 1 else "WARNING",
                     "category": f"Software Service {s.proc.title()}",
                     "target": f"{s.id} ({zlabel})",
                     "root_cause": (
@@ -228,7 +319,14 @@ def diagnose_root_causes(sim: Sim) -> dict[str, Any]:
                         "Healthy host telemetry + isolated process/watchdog failure separates F1 App Fault "
                         "from F2 Overload and F4 ECU Failure."
                     ),
+                    "conventional_behavior": (
+                        "Waits 3 x 100 ms central heartbeat cycles before restarting."
+                    ),
+                    "proposed_usp_behavior": (
+                        "Local health agent & hot-peer watchdog detect exit/hang in 30–50 ms and pick fastest recovery."
+                    ),
                     "evidence": f"Proc={s.proc}, Priority={s.cfg.priority}, Backup={s.cfg.backup}",
+                    "fingerprint": _zone_fingerprint(sim, s.home),
                     "confidence_pct": 97,
                     "recommended_action": (
                         "Promote hot/warm standby or restart service locally within max_downtime_ms."
@@ -239,6 +337,8 @@ def diagnose_root_causes(sim: Sim) -> dict[str, Any]:
             diagnoses.append(
                 {
                     "fault_code": "F6-IO",
+                    "dtc_code": "DTC-C0035",
+                    "severity_level": "CRITICAL",
                     "category": "Physical Sensor / I/O Plausibility Loss",
                     "target": f"{s.id} ({zlabel})",
                     "root_cause": (
@@ -249,7 +349,16 @@ def diagnose_root_causes(sim: Sim) -> dict[str, Any]:
                         "Host compute & process alive + invalid sensor input isolates F6 Physical I/O Loss; "
                         "software migration cannot repair a broken sensor."
                     ),
+                    "conventional_behavior": (
+                        "Cannot distinguish lost sensor from healthy state -> leaves faulty/invalid output."
+                    ),
+                    "proposed_usp_behavior": (
+                        "Blocks futile migration & transitions to safe fallback mode ({}) within 0.4 s.".format(
+                            s.cfg.degraded_mode
+                        )
+                    ),
                     "evidence": f"io_failed=True, DegradedMode={s.cfg.degraded_mode}",
+                    "fingerprint": _zone_fingerprint(sim, s.home, io_override=85.0),
                     "confidence_pct": 98,
                     "recommended_action": f"Activate safe Controlled Degradation ({s.cfg.degraded_mode}); do NOT migrate.",
                 }

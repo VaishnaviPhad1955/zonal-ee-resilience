@@ -6,6 +6,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
+from dashboard.alert_panel import render_dtc_alert_banner
 from dashboard.components import (
     render_metric_card,
     render_page_header,
@@ -270,14 +271,10 @@ def render_fault_lab(isim: InteractiveSim, db: DBManager) -> None:
         else:
             st.info("Start or step the simulation to visualize real-time CPU load and active service trajectories.")
 
-        # Immediate Root-Cause Diagnosis USP summary
+        # Immediate Automotive DTC Alert & Fault Fingerprint USP
         diag = diagnose_root_causes(isim.sim)
         if diag["diagnoses"]:
-            d0 = diag["diagnoses"][0]
-            st.warning(
-                f"**🧠 Root-Cause Diagnosis ({d0['fault_code']} · {d0['confidence_pct']}%):** "
-                f"{d0['root_cause']} *(Go to **Phase 3: Root-Cause USP & Recovery** for full evidence.)*"
-            )
+            render_dtc_alert_banner(diag, key_prefix="fl")
 
     # Recorded Fault Events & Simulator Log
     tab_db, tab_simlog = st.tabs(["Recorded Fault Events (SQLite)", "Simulator Execution Log"])

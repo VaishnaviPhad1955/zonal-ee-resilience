@@ -84,6 +84,17 @@ def main() -> int:
 
     diag_ctrl = diagnose_root_causes(isim.sim)
     check("USP diagnoser classifies F4-CTRL on DRIVER", any(d["fault_code"] == "F4-CTRL" for d in diag_ctrl["diagnoses"]))
+    top_d = diag_ctrl["diagnoses"][0]
+    check(
+        "DTC code, 6-signal fingerprint & Conventional-vs-Proposed diff populated",
+        top_d["dtc_code"].startswith("DTC-")
+        and len(top_d["fingerprint"]) == 6
+        and bool(top_d["conventional_behavior"])
+        and bool(top_d["proposed_usp_behavior"]),
+    )
+    from dashboard.alert_panel import build_fingerprint_figure
+    fp_fig = build_fingerprint_figure(top_d["fingerprint"], top_d["dtc_code"], top_d["severity_level"])
+    check("Fault Fingerprint Plotly chart builds cleanly", len(fp_fig.data) == 1)
 
     rep = inspect_recovery_pipeline(isim.sim)
     check("recovery inspector classifies F4 fault and activates controlled degradation", any(f["code"] == "F4" for f in rep["fault_findings"]))

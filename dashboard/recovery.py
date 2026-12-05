@@ -5,6 +5,7 @@ import html
 import pandas as pd
 import streamlit as st
 
+from dashboard.alert_panel import render_dtc_alert_banner
 from dashboard.components import render_metric_card, render_page_header, status_badge_html
 from dashboard.theme import get_palette
 from engine.architecture_view import build_architecture_snapshot
@@ -34,6 +35,7 @@ def render_recovery_management(isim: InteractiveSim) -> None:
     p = get_palette()
     st.markdown("#### 🧠 Multi-Signal Root-Cause Fault Diagnosis Engine (Project USP)")
     if diag["diagnoses"]:
+        render_dtc_alert_banner(diag, key_prefix="rec")
         for d in diag["diagnoses"]:
             st.markdown(
                 f"""

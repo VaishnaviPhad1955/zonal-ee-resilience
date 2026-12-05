@@ -79,6 +79,12 @@ def main() -> None:
             key="theme_radio",
             on_change=_on_theme_change,
         )
+        st.toggle(
+            "🔊 Cockpit Alert Chime",
+            value=st.session_state.get("cockpit_sound_on", True),
+            key="cockpit_sound_on",
+            help="Play a subtle synthesized cockpit alert sound when a new fault DTC is detected.",
+        )
         st.divider()
 
         if st.button("🏠 System Overview", width="stretch", key="nav_home_top"):
