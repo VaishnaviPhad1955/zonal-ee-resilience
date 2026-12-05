@@ -1,0 +1,32 @@
+"""Interactive simulation, architecture, recovery, and experiment adapters."""
+from .architecture_view import (
+    STATUS_COLORS,
+    ZONE_LABELS,
+    build_architecture_snapshot,
+    classify_zone_health,
+)
+from .experiment_service import STRATEGY_LABELS, build_fault_spec, run_experiment_suite
+from .message_bus import extract_active_flows, extract_protocol_messages, pop_new_alert_messages
+from .recovery_inspector import (
+    PIPELINE_STAGES,
+    evaluate_feasibility_matrix,
+    inspect_recovery_pipeline,
+)
+from .session_sim import InteractiveSim
+
+__all__ = [
+    "InteractiveSim",
+    "PIPELINE_STAGES",
+    "STATUS_COLORS",
+    "STRATEGY_LABELS",
+    "ZONE_LABELS",
+    "build_architecture_snapshot",
+    "build_fault_spec",
+    "classify_zone_health",
+    "evaluate_feasibility_matrix",
+    "extract_active_flows",
+    "extract_protocol_messages",
+    "inspect_recovery_pipeline",
+    "pop_new_alert_messages",
+    "run_experiment_suite",
+]

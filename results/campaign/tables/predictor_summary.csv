@@ -1,0 +1,5 @@
+runs,30.0
+alarm_before_failure_pct,100.0
+lead_median_s,6.357904249880434
+lead_min_s,5.936322058394374
+lead_p05_s,6.026861192245236

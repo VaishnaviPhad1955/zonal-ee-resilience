@@ -1,0 +1,81 @@
+fault,service,priority,recoverability,outcome,new_zone,reason
+app:wheel_fl,wheel_fl,P0,B,relocate,FL,software fault: restart or move the instance
+app:lamp_fl,lamp_fl,P1,C,relocate,FL,software fault: restart or move the instance
+app:door_fl,door_fl,P2,C,relocate,FL,software fault: restart or move the instance
+app:diag_fl,diag_fl,P4,A,relocate,FL,software fault: restart or move the instance
+app:wheel_fr,wheel_fr,P0,B,relocate,FR,software fault: restart or move the instance
+app:lamp_fr,lamp_fr,P1,C,relocate,FR,software fault: restart or move the instance
+app:door_fr,door_fr,P2,C,relocate,FR,software fault: restart or move the instance
+app:temp_mon,temp_mon,P2,C,relocate,FR,software fault: restart or move the instance
+app:wheel_rl,wheel_rl,P0,B,relocate,RL,software fault: restart or move the instance
+app:lamp_rl,lamp_rl,P1,C,relocate,RL,software fault: restart or move the instance
+app:door_rl,door_rl,P2,C,relocate,RL,software fault: restart or move the instance
+app:comfort,comfort,P3,A,relocate,RL,software fault: restart or move the instance
+app:wheel_rr,wheel_rr,P0,B,relocate,RR,software fault: restart or move the instance
+app:lamp_rr,lamp_rr,P1,C,relocate,RR,software fault: restart or move the instance
+app:door_rr,door_rr,P2,C,relocate,RR,software fault: restart or move the instance
+app:infotain,infotain,P4,A,relocate,RR,software fault: restart or move the instance
+controller:FL,wheel_fl,P0,B,relocate_alt_io,FR,dual-wired to FR
+controller:FL,lamp_fl,P1,C,degrade_io_lost,,I/O single-wired to the failed zone
+controller:FL,door_fl,P2,C,degrade_io_lost,,I/O single-wired to the failed zone
+controller:FL,diag_fl,P4,A,relocate,RL,no physical I/O
+network:FL,wheel_fl,P0,B,local_fallback,,zone isolated from central; no alternate route assumed
+network:FL,lamp_fl,P1,C,local_fallback,,zone isolated from central; no alternate route assumed
+network:FL,door_fl,P2,C,local_fallback,,zone isolated from central; no alternate route assumed
+network:FL,diag_fl,P4,A,local_fallback,,zone isolated from central; no alternate route assumed
+physical:FL,wheel_fl,P0,B,degrade_io_lost,,I/O hardware in the damaged region
+physical:FL,lamp_fl,P1,C,degrade_io_lost,,I/O hardware in the damaged region
+physical:FL,door_fl,P2,C,degrade_io_lost,,I/O hardware in the damaged region
+physical:FL,diag_fl,P4,A,relocate,FR,no physical I/O
+controller:FR,wheel_fr,P0,B,relocate_alt_io,FL,dual-wired to FL
+controller:FR,lamp_fr,P1,C,degrade_io_lost,,I/O single-wired to the failed zone
+controller:FR,door_fr,P2,C,degrade_io_lost,,I/O single-wired to the failed zone
+controller:FR,temp_mon,P2,C,degrade_io_lost,,I/O single-wired to the failed zone
+network:FR,wheel_fr,P0,B,local_fallback,,zone isolated from central; no alternate route assumed
+network:FR,lamp_fr,P1,C,local_fallback,,zone isolated from central; no alternate route assumed
+network:FR,door_fr,P2,C,local_fallback,,zone isolated from central; no alternate route assumed
+network:FR,temp_mon,P2,C,local_fallback,,zone isolated from central; no alternate route assumed
+physical:FR,wheel_fr,P0,B,degrade_io_lost,,I/O hardware in the damaged region
+physical:FR,lamp_fr,P1,C,degrade_io_lost,,I/O hardware in the damaged region
+physical:FR,door_fr,P2,C,degrade_io_lost,,I/O hardware in the damaged region
+physical:FR,temp_mon,P2,C,degrade_io_lost,,I/O hardware in the damaged region
+controller:RL,wheel_rl,P0,B,relocate_alt_io,FR,dual-wired to RR
+controller:RL,lamp_rl,P1,C,degrade_io_lost,,I/O single-wired to the failed zone
+controller:RL,door_rl,P2,C,degrade_io_lost,,I/O single-wired to the failed zone
+controller:RL,comfort,P3,A,relocate,FL,no physical I/O
+network:RL,wheel_rl,P0,B,local_fallback,,zone isolated from central; no alternate route assumed
+network:RL,lamp_rl,P1,C,local_fallback,,zone isolated from central; no alternate route assumed
+network:RL,door_rl,P2,C,local_fallback,,zone isolated from central; no alternate route assumed
+network:RL,comfort,P3,A,local_fallback,,zone isolated from central; no alternate route assumed
+physical:RL,wheel_rl,P0,B,degrade_io_lost,,I/O hardware in the damaged region
+physical:RL,lamp_rl,P1,C,degrade_io_lost,,I/O hardware in the damaged region
+physical:RL,door_rl,P2,C,degrade_io_lost,,I/O hardware in the damaged region
+physical:RL,comfort,P3,A,relocate,FR,no physical I/O
+controller:RR,wheel_rr,P0,B,relocate_alt_io,FR,dual-wired to RL
+controller:RR,lamp_rr,P1,C,degrade_io_lost,,I/O single-wired to the failed zone
+controller:RR,door_rr,P2,C,degrade_io_lost,,I/O single-wired to the failed zone
+controller:RR,infotain,P4,A,relocate,FL,no physical I/O
+network:RR,wheel_rr,P0,B,local_fallback,,zone isolated from central; no alternate route assumed
+network:RR,lamp_rr,P1,C,local_fallback,,zone isolated from central; no alternate route assumed
+network:RR,door_rr,P2,C,local_fallback,,zone isolated from central; no alternate route assumed
+network:RR,infotain,P4,A,local_fallback,,zone isolated from central; no alternate route assumed
+physical:RR,wheel_rr,P0,B,degrade_io_lost,,I/O hardware in the damaged region
+physical:RR,lamp_rr,P1,C,degrade_io_lost,,I/O hardware in the damaged region
+physical:RR,door_rr,P2,C,degrade_io_lost,,I/O hardware in the damaged region
+physical:RR,infotain,P4,A,relocate,FR,no physical I/O
+power:PD1,wheel_fl,P0,B,relocate_alt_io,FR,dual-wired to FR
+power:PD1,wheel_rl,P0,B,relocate_alt_io,FR,dual-wired to RR
+power:PD1,lamp_fl,P1,C,degrade_io_lost,,I/O single-wired to the failed zone
+power:PD1,lamp_rl,P1,C,degrade_io_lost,,I/O single-wired to the failed zone
+power:PD1,door_fl,P2,C,degrade_io_lost,,I/O single-wired to the failed zone
+power:PD1,door_rl,P2,C,degrade_io_lost,,I/O single-wired to the failed zone
+power:PD1,comfort,P3,A,relocate,RR,no physical I/O
+power:PD1,diag_fl,P4,A,relocate,FR,no physical I/O
+power:PD2,wheel_fr,P0,B,relocate_alt_io,FL,dual-wired to FL
+power:PD2,wheel_rr,P0,B,relocate_alt_io,RL,dual-wired to RL
+power:PD2,lamp_fr,P1,C,degrade_io_lost,,I/O single-wired to the failed zone
+power:PD2,lamp_rr,P1,C,degrade_io_lost,,I/O single-wired to the failed zone
+power:PD2,door_fr,P2,C,degrade_io_lost,,I/O single-wired to the failed zone
+power:PD2,door_rr,P2,C,degrade_io_lost,,I/O single-wired to the failed zone
+power:PD2,temp_mon,P2,C,degrade_io_lost,,I/O single-wired to the failed zone
+power:PD2,infotain,P4,A,relocate,FL,no physical I/O

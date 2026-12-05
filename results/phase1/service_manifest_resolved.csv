@@ -1,0 +1,17 @@
+id,zone,priority,period_ms,deadline_ms,wcet_ms,cpu_pct,mem_pct,stateful,state_kb,io_zone,io_alt_zone,needs,backup,max_downtime_ms,degraded_mode,recoverability
+wheel_fl,FL,P0,10,10,1.5,6,4,True,32,FL,FR,['WHEEL'],hot,100,use_other_wheel_speeds,B
+lamp_fl,FL,P1,20,20,2.0,4,3,True,16,FL,,['LIGHT'],warm,500,reduced_lighting,C
+door_fl,FL,P2,50,50,3.0,2,2,False,4,FL,,['GEN'],cold,2000,manual_lock,C
+diag_fl,FL,P4,1000,1000,20.0,4,5,True,64,,,['GEN'],none,60000,terminate,A
+wheel_fr,FR,P0,10,10,1.5,6,4,True,32,FR,FL,['WHEEL'],hot,100,use_other_wheel_speeds,B
+lamp_fr,FR,P1,20,20,2.0,4,3,True,16,FR,,['LIGHT'],warm,500,reduced_lighting,C
+door_fr,FR,P2,50,50,3.0,2,2,False,4,FR,,['GEN'],cold,2000,manual_lock,C
+temp_mon,FR,P2,100,100,4.0,2,2,True,8,FR,,['GEN'],cold,2000,last_known_value,C
+wheel_rl,RL,P0,10,10,1.5,6,4,True,32,RL,RR,['WHEEL'],hot,100,use_other_wheel_speeds,B
+lamp_rl,RL,P1,20,20,2.0,4,3,True,16,RL,,['LIGHT'],warm,500,reduced_lighting,C
+door_rl,RL,P2,50,50,3.0,2,2,False,4,RL,,['GEN'],cold,2000,manual_lock,C
+comfort,RL,P3,500,500,15.0,5,6,False,24,,,['GEN'],none,30000,suspend,A
+wheel_rr,RR,P0,10,10,1.5,6,4,True,32,RR,RL,['WHEEL'],hot,100,use_other_wheel_speeds,B
+lamp_rr,RR,P1,20,20,2.0,4,3,True,16,RR,,['LIGHT'],warm,500,reduced_lighting,C
+door_rr,RR,P2,50,50,3.0,2,2,False,4,RR,,['GEN'],cold,2000,manual_lock,C
+infotain,RR,P4,0,0,0.0,10,12,False,0,,,['GEN'],none,600000,terminate,A

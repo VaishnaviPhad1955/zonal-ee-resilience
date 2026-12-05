@@ -1,0 +1,168 @@
+"""Page 5: Recovery Management — 8-Stage Proposed Recovery Pipeline & Feasibility Checker."""
+from __future__ import annotations
+
+import html
+import pandas as pd
+import streamlit as st
+
+from dashboard.components import render_metric_card, render_page_header, status_badge_html
+from dashboard.theme import get_palette
+from engine.architecture_view import build_architecture_snapshot
+from engine.recovery_inspector import evaluate_feasibility_matrix, inspect_recovery_pipeline
+from engine.session_sim import InteractiveSim
+
+
+def render_recovery_management(isim: InteractiveSim) -> None:
+    """Render Page 5: 8-Stage Recovery Framework & Feasibility Verification."""
+    snap = build_architecture_snapshot(isim.sim)
+    rep = inspect_recovery_pipeline(isim.sim)
+
+    render_page_header(
+        title="Recovery Management — 8-Stage Criticality-Aware Pipeline",
+        subtitle=(
+            "Inspect live fault classification, 6-condition recovery feasibility checks, "
+            "criticality-aware target scoring, reallocation, and controlled degradation."
+        ),
+        system_health=snap["system_health"],
+        t_now=snap["t_now"],
+        show_home_btn=True,
+    )
+
+    # Action Bar
+    a1, a2, a3, a4 = st.columns([1.4, 1.4, 1.4, 2.2])
+    with a1:
+        if st.button("▶ Run Recovery Cycle (+0.5 s)", width="stretch", type="primary", key="rec_run_05"):
+            isim.step_seconds(0.5)
+            st.rerun()
+    with a2:
+        if st.button("Advance +2.0 s", width="stretch", key="rec_run_20"):
+            isim.step_seconds(2.0)
+            st.rerun()
+    with a3:
+        if isim.strategy != "proposed" and st.button("Switch to Proposed Strategy", width="stretch", key="rec_switch_prop"):
+            isim.reset(strategy="proposed", seed=isim.seed, fault_id="FREE")
+            st.rerun()
+    with a4:
+        st.info(f"**Active Stage:** {rep['current_stage']} (`{rep['strategy']}`)")
+
+    if isim.strategy not in ("proposed", "proposed_pred"):
+        st.warning(
+            f"Current strategy is **`{isim.strategy}`**. The full 8-stage feasibility-checked pipeline "
+            "runs under **`proposed`** or **`proposed_pred`**. You can still inspect feasibility checks below."
+        )
+
+    # 8-Stage Pipeline Visual Cards (2 rows of 4 stages)
+    st.markdown("#### 8-Stage Recovery Pipeline State")
+    stage_colors = {"Completed": "Healthy", "Active": "Warning", "Standby": "Healthy"}
+    p = get_palette()
+    for row_start in (0, 4):
+        cols = st.columns(4)
+        for col, stg in zip(cols, rep["stages"][row_start : row_start + 4]):
+            badge_key = "Healthy" if stg["status"] == "Completed" else ("Critical" if stg["status"] == "Active" else "Warning")
+            border = "#10B981" if stg["status"] == "Completed" else (p["accent"] if stg["status"] == "Active" else p["border"])
+            with col:
+                st.markdown(
+                    f"""
+                    <div class="ee-zone-card" style="border-top:3px solid {border};min-height:118px;">
+                        <div class="ee-card-header">
+                            <span style="font-weight:700;font-size:0.86rem;color:{p['text_primary']};">{html.escape(stg['stage'])}</span>
+                            {status_badge_html(badge_key if stg['status'] != 'Standby' else 'Healthy')}
+                        </div>
+                        <div style="font-size:0.75rem;color:{p['accent']};margin-bottom:4px;">State: <b>{html.escape(stg['status'])}</b></div>
+                        <div class="ee-card-desc">{html.escape(stg['description'])}</div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+
+    st.caption(f"**Pipeline Summary:** {rep['current_stage_detail']}")
+
+    # Counters KPI Row
+    cnt = rep["counters"]
+    k1, k2, k3, k4, k5 = st.columns(5)
+    with k1:
+        render_metric_card("Reallocations", str(cnt["migrations"]), "Healthy", "Completed moves", "Software services moved or promoted to healthy zones.")
+    with k2:
+        render_metric_card("Controlled Sheds", str(cnt["shed"]), "Warning" if cnt["shed"] > 0 else "Healthy", "P3/P4 policy stops", "Low-priority services shed to protect P0/P1 resources.")
+    with k3:
+        render_metric_card("Degraded Services", str(len(rep["degraded_or_shed"])), "Warning" if rep["degraded_or_shed"] else "Healthy", "Safe fallback active", "Services operating in reduced/degraded mode.")
+    with k4:
+        render_metric_card("Failed Migrations", str(cnt["failed_migrations"]), "Failed" if cnt["failed_migrations"] > 0 else "Healthy", "Aborted plans", "Plans aborted when target became unavailable.")
+    with k5:
+        render_metric_card("Resumed Services", str(cnt["resumed"]), "Healthy", "Restored after clear", "Policy-shed services safely restarted once resources cleared.")
+
+    # Fault Classification & Impact Tabs
+    t_class, t_feas, t_actions, t_logs = st.tabs(
+        [
+            "Fault Detection & Impact",
+            "6-Condition Feasibility & Target Scoring",
+            "Reallocation & Degradation Decisions",
+            "Supervisor Decision Log",
+        ]
+    )
+
+    with t_class:
+        c_left, c_right = st.columns(2)
+        with c_left:
+            st.markdown("##### Detected & Classified Faults (F1 – F6)")
+            if rep["fault_findings"]:
+                st.dataframe(pd.DataFrame(rep["fault_findings"]), width="stretch", hide_index=True)
+            else:
+                st.success("No active F1–F6 faults detected.")
+        with c_right:
+            st.markdown("##### Impacted Services (Criticality Ordered)")
+            if rep["impacted_services"]:
+                st.dataframe(pd.DataFrame(rep["impacted_services"]), width="stretch", hide_index=True)
+            else:
+                st.success("All 16 services are running nominally on their home zones.")
+
+    with t_feas:
+        st.markdown("##### Per-Service Feasibility Check & Criticality-Aware Scoring")
+        st.caption(
+            "A service is ONLY eligible to migrate to a target zone when ALL 6 conditions pass: "
+            "(1) Target Healthy, (2) Sufficient CPU, (3) Sufficient Memory, (4) Physical I/O Reachable, "
+            "(5) Dependencies/Capabilities Met, and (6) Deadline/WCET Compatibility Satisfied."
+        )
+        svc_ids = [s.id for s in isim.sim.S]
+        default_idx = 0
+        if rep["unrecovered"]:
+            first_u = rep["unrecovered"][0]["Service"]
+            if first_u in svc_ids:
+                default_idx = svc_ids.index(first_u)
+        sel_svc = st.selectbox("Select Service to Evaluate Feasibility", svc_ids, index=default_idx, key="rec_feas_svc")
+        feas_rows = evaluate_feasibility_matrix(isim.sim, sel_svc)
+        feas_df = pd.DataFrame(feas_rows)
+        st.dataframe(feas_df, width="stretch", hide_index=True)
+
+        svc_obj = isim.sim.by_id[sel_svc]
+        if svc_obj.cfg.recoverability == "C":
+            st.warning(
+                f"**`{sel_svc}` is Class C (Single-Wired Physical I/O on `{svc_obj.cfg.io_zone}`).** "
+                f"If `{svc_obj.cfg.io_zone}` loses power or controller hardware, physical I/O is unreachable from every other zone, "
+                f"so migration is blocked and controlled degradation (`{svc_obj.cfg.degraded_mode}`) is used."
+            )
+
+    with t_actions:
+        c1, c2 = st.columns(2)
+        with c1:
+            st.markdown("##### Active / Completed Reallocations")
+            if rep["pending_plans"]:
+                st.markdown("**Pending Plans:**")
+                st.dataframe(pd.DataFrame(rep["pending_plans"]), width="stretch", hide_index=True)
+            if rep["reallocated"]:
+                st.markdown("**Currently Relocated Services:**")
+                st.dataframe(pd.DataFrame(rep["reallocated"]), width="stretch", hide_index=True)
+            if not rep["pending_plans"] and not rep["reallocated"]:
+                st.info("No active or pending service migrations.")
+        with c2:
+            st.markdown("##### Controlled Degradation & Policy Shedding")
+            if rep["degraded_or_shed"]:
+                st.dataframe(pd.DataFrame(rep["degraded_or_shed"]), width="stretch", hide_index=True)
+            else:
+                st.info("No services are currently in degraded or policy-shed mode.")
+
+    with t_logs:
+        if rep["recent_logs"]:
+            st.dataframe(pd.DataFrame(rep["recent_logs"], columns=["Time (s)", "Supervisor Decision"]), width="stretch", hide_index=True)
+        else:
+            st.caption("No supervisor decisions logged yet.")

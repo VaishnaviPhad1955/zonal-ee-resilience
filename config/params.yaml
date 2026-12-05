@@ -1,0 +1,60 @@
+# Simulation, timing, detector and policy parameters.
+# ALL values are experimental assumptions unless you replace them with measurements
+# from a testbed ([CALIBRATE] = most important to measure first).
+sim:
+  dt_s: 0.01            # time step; central monitor runs every tick_s
+  tick_s: 0.10          # monitor / decision period
+  duration_s: 80.0
+  fault_start_s: 20.0
+  fault_start_jitter_s: 1.0
+timing:                 # mean seconds; cv = coefficient of variation (lognormal)
+  restart_same_node:   {mean: 0.60, cv: 0.20}   # [CALIBRATE] restart a service process/container
+  cold_start_other:    {mean: 1.50, cv: 0.20}   # [CALIBRATE] start a service on another zone
+  warm_promote:        {mean: 0.25, cv: 0.10}   # [CALIBRATE] promote a running warm standby
+  hot_switch_s: 0.03                            # [CALIBRATE] switch to hot standby
+  zone_boot:           {mean: 5.0,  cv: 0.10}   # [CALIBRATE] zone controller reboot
+  classify_delay_s: 0.05                        # central classification + decision latency
+  degraded_switch_s: 0.05                       # switch to pre-deployed degraded-mode logic on CVC
+  cutover_s: 0.02                               # output glitch of a planned migration
+  setup_hot_s: 4.0
+  setup_warm_s: 0.5
+  failback_hold_s: 10.0
+detect:
+  central_hb_miss: 3                  # missed 100 ms heartbeats -> zone/service lost (conventional)
+  agent_crash_s: 0.05                 # proposed: local health agent sees process exit
+  agent_hang_periods: 3               # proposed: missed periods (min 0.05 s) -> hang
+  hot_peer_periods: 3                 # hot standby peer watchdog (min 0.03 s)
+  recover_ok_ticks: 10
+  sustain_s: 1.0                      # resource/network thresholds must persist this long
+  cpu_shed_pct: 90
+  cpu_clear_pct: 78
+  mem_shed_pct: 88
+  mem_clear_pct: 75
+  rtt_thr_ms: 5.0
+  loss_thr: 0.02
+  io_invalid_s: 0.3
+standby:
+  warm: {cpu: 0.10, mem: 0.40, sync_s: 1.0}
+  hot:  {cpu: 1.00, mem: 1.00, sync_s: 0.01}
+  cold: {cpu: 0.0,  mem: 0.0,  sync_s: 5.0}      # checkpoint interval to central
+agent_cpu_pct: {none: 0.0, conventional: 0.3, proposed: 1.0, proposed_pred: 1.0}
+miss_model:
+  cpu_lo_pct: 90        # deadline-miss probability rises linearly from cpu_lo to cpu_hi
+  cpu_hi_pct: 120
+  mem_lo_pct: 90
+  mem_hi_pct: 110
+  oom_period_s: 1.0     # OOM killer fires while memory demand >= 100 %
+state_horizon_s: 30     # state older than this is useless (stateful service without any copy)
+score_weights: {health: 0.30, headroom: 0.20, latency: 0.20, utilization: 0.15, migration: 0.15}
+predictor:
+  alpha: 0.3
+  W: 30
+  Ws: 10
+  keep: 0.5
+  horizon_s: 10
+  confirm_ticks: 20
+  holdoff_s: 3.0
+  min_slope: {temp: 0.15, cpu: 0.4, mem: 0.15, rtt: 0.05}
+  fail_level: {temp: 105, cpu: 100, mem: 100, rtt: 20}
+network:
+  sync_traffic_note: "state sync traffic = state_kb/sync_s per standby"

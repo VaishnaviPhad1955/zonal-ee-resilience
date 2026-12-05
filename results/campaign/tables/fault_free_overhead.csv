@@ -1,0 +1,5 @@
+strategy,runs,cpu_mean,mem_mean,standby_cpu,standby_mem,sync_mbps,false_declarations,alarms,shed,migrations,false_failovers,dmr_all_pct
+none,30,33.77410255026567,40.25,0.0,0.0,0.0,0,0,0,0,0,0.0
+conventional,30,40.47410255026603,45.45000000000019,6.4,5.2,10.752,0,0,0,0,0,0.0
+proposed,30,41.174102550266184,45.45000000000019,6.4,5.2,10.24,0,0,0,0,0,0.0
+proposed_pred,30,41.174102550266184,45.45000000000019,6.4,5.2,10.24,0,0,0,0,0,0.0

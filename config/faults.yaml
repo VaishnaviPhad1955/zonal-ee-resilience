@@ -1,0 +1,29 @@
+# Fault campaign. Fields follow the fault-model template of the working document.
+# target zone / power domain / service role are drawn per seed (same draw for every strategy).
+faults:
+  - {id: SVC-CRASH,  kind: svc_crash,  target: {service_role: wheel}, duration_s: null,
+     detector: "process supervisor / hot-peer watchdog", pass: "wheel service interruption <= manifest max_downtime"}
+  - {id: SVC-HANG,   kind: svc_hang,   target: {service_role: lamp},  duration_s: null,
+     detector: "heartbeat + deadline monitor", pass: "lamp service interruption <= manifest max_downtime"}
+  - {id: CPU-OVL,    kind: cpu_overload, target: {zone: random}, params: {extra_cpu_pct: 65, ramp_s: 2.0}, duration_s: 20,
+     detector: "CPU threshold + deadline-miss ratio", pass: "P0/P1 keep running, low-priority services shed"}
+  - {id: MEM-PRS,    kind: mem_pressure, target: {zone: random}, params: {extra_mem_pct: 60, ramp_s: 2.0}, duration_s: 20,
+     detector: "memory threshold", pass: "no OOM kill of P0-P2 services"}
+  - {id: NET-DLY,    kind: net_delay,  target: {zone: random}, params: {delay_ms: 20.0, jitter_ms: 5.0}, duration_s: 20,
+     detector: "RTT threshold", pass: "valid (possibly degraded) output within max_downtime"}
+  - {id: NET-LOSS,   kind: net_loss,   target: {zone: random}, params: {loss: 0.05}, duration_s: 20,
+     detector: "loss threshold", pass: "valid (possibly degraded) output within max_downtime"}
+  - {id: LINK-DOWN,  kind: link_down,  target: {zone: random}, duration_s: 20,
+     detector: "heartbeat lost + CAN side-channel alive", pass: "defined fallback; no duplicate instances"}
+  - {id: CTRL-FAIL,  kind: ctrl_fail,  target: {zone: random}, duration_s: null,
+     detector: "heartbeat lost + CAN side-channel dead", pass: "recoverable services restored, others in defined degraded state"}
+  - {id: CTRL-PRE,   kind: ctrl_fail_pre, target: {zone: random}, params: {ramp_s: 25.0, gamma: 1.5}, duration_s: null,
+     detector: "temperature trend (predictor) then heartbeat", pass: "as CTRL-FAIL; prediction should avoid interruption"}
+  - {id: PWR-INT,    kind: power_int,  target: {power_domain: random}, duration_s: 20,
+     detector: "two zones lost together", pass: "recoverable services restored, rejoin after reboot"}
+  - {id: IO-LOSS,    kind: io_loss,    target: {service_role: wheel}, duration_s: null,
+     detector: "input plausibility / timeout", pass: "defined degraded mode within max_downtime"}
+  - {id: PHYS-DMG,   kind: phys_damage, target: {zone: random}, duration_s: null,
+     detector: "heartbeat lost + CAN dead", pass: "defined degraded mode; no false claim of recovery"}
+  - {id: FREE,       kind: none,       target: {}, duration_s: null,
+     detector: "(fault-free run)", pass: "no declaration, no migration"}

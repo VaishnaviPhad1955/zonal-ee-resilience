@@ -1,0 +1,32 @@
+# Four-zone reference architecture (research prototype).
+# Every number is an EXPERIMENTAL ASSUMPTION, not an OEM requirement.
+# Replace with measured values from your testbed before making quantitative claims.
+architecture:
+  name: four-zone-reference
+  central:
+    name: CVC                    # central vehicle computer
+    cpu_limit_pct: 85
+    mem_limit_pct: 85
+  network:
+    link_mbps: 1000              # zone <-> central (1000BASE-T1 assumed)
+    base_rtt_ms: 0.40
+    rtt_noise_ms: 0.03
+    rtt_per_mbps_ms: 0.01        # queueing: extra RTT per Mbit/s of traffic
+    heartbeat_period_ms: 100
+    heartbeat_jitter_ms: 0.10
+  zones:
+    - {id: FL, name: Front Left,  pos: [-1,  1], ambient_c: 45, power_domain: PD1, capabilities: [GEN, DSP, LIGHT, WHEEL]}
+    - {id: FR, name: Front Right, pos: [ 1,  1], ambient_c: 45, power_domain: PD2, capabilities: [GEN, DSP, LIGHT, WHEEL]}
+    - {id: RL, name: Rear Left,   pos: [-1, -1], ambient_c: 35, power_domain: PD1, capabilities: [GEN, LIGHT, WHEEL]}
+    - {id: RR, name: Rear Right,  pos: [ 1, -1], ambient_c: 35, power_domain: PD2, capabilities: [GEN, LIGHT, WHEEL]}
+  zone_defaults:
+    cpu_limit_pct: 85
+    mem_limit_pct: 85
+    os_cpu_pct: 15
+    os_mem_pct: 25
+    thermal_tau_s: 20
+    thermal_k_c_per_cpu_pct: 0.4
+    cpu_noise_sigma: 1.2
+    mem_noise_sigma: 0.3
+    temp_noise_sigma: 0.3
+    burst: {rate_per_s: 0.0222, amp_pct: [12, 28], dur_s: [1.5, 5.0], rise_s: 0.5, fall_s: 1.0}
