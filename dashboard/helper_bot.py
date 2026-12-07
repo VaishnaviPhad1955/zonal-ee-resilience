@@ -7,9 +7,9 @@ from engine.project_helper import PRESET_QUESTIONS, answer_project_question
 
 
 def render_helper_bot(isim, alert_mgr) -> None:
-    """Render a compact, project-grounded Q&A Helper Bot inside the sidebar."""
-    with st.expander("🤖 Project Helper Bot (Q&A)", expanded=False):
-        st.caption("Ask project-specific questions about the 4-zone architecture, USP diagnosis, alerts, or live state.")
+    """Render a compact, project-grounded Q&A assistant inside the sidebar."""
+    with st.expander("Project Reference Assistant (Q&A)", expanded=False):
+        st.caption("Query architecture rules, USP fault diagnosis, alert policy, or live state.")
         preset = st.selectbox(
             "Quick Questions",
             ["-- Select a project question --", *PRESET_QUESTIONS],

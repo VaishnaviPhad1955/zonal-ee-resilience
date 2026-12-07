@@ -257,8 +257,8 @@ def render_dtc_alert_banner(
 
 def render_alert_management_drawer(alert_mgr: AlertManager, key_prefix: str = "drawer") -> None:
     """Compact Alert Controls & Persisted Active/Resolved Alert History panel."""
-    with st.expander("🔔 Cockpit Alert Center & SQLite Alert History", expanded=False):
-        c1, c2, c3, c4 = st.columns([1.2, 1.4, 1.1, 1.3])
+    with st.expander("Cockpit Alert Center & SQLite Alert History", expanded=False):
+        c1, c2, c3 = st.columns([1.3, 1.8, 1.0])
         with c1:
             enabled = st.toggle(
                 "Enable Cockpit Alerts",
@@ -278,21 +278,14 @@ def render_alert_management_drawer(alert_mgr: AlertManager, key_prefix: str = "d
             alert_mgr.volume = vol_pct / 100.0
         with c3:
             st.write("")
-            if st.button("Unmute" if alert_mgr.muted else "Mute Audio", key=f"{key_prefix}_mute_toggle", width="stretch"):
+            if st.button("Unmute Audio" if alert_mgr.muted else "Mute Audio", key=f"{key_prefix}_mute_toggle", width="stretch"):
                 alert_mgr.muted = not alert_mgr.muted
                 st.rerun()
-        with c4:
-            test_sev = st.selectbox("Test Pattern", ["WARNING", "CRITICAL", "FAILED"], key=f"{key_prefix}_test_sev")
-            if st.button("Test Alert Sound", key=f"{key_prefix}_test_btn", width="stretch"):
-                wav = synthesize_chime_wav(test_sev, volume=max(0.25, alert_mgr.volume))
-                if wav:
-                    emit_cockpit_chime(test_sev, volume=max(0.25, alert_mgr.volume))
-                    st.audio(wav, format="audio/wav", autoplay=True)
 
         st.caption(
-            "Audio rules: **INFO** = Silent · **WARNING** = Single soft beep · "
-            "**CRITICAL** = Double beep · **FAILED** = Finite 4-pulse urgent sequence. "
-            "If your browser blocks autoplay before interaction, click **Test Alert Sound** once to initialize audio."
+            "Severity sound policy (triggered automatically on fault detection): "
+            "**INFO** = Silent · **WARNING** = Single soft beep · "
+            "**CRITICAL** = Double beep · **FAILED** = Finite 4-pulse urgent sequence."
         )
 
         hist_df = alert_mgr.get_history(limit=60)

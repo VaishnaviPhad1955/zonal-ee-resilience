@@ -15,7 +15,8 @@ PRESET_QUESTIONS: list[str] = [
     "How do the 4 alert severity levels and sound patterns work?",
     "How does duplicate-alert prevention & escalation work?",
     "What are the 8 stages of the Proposed Recovery Pipeline?",
-    "How are No Recovery, Conventional, and Proposed compared fairly?",
+    "What precautions & limp-home shifts keep the car safe if a zone is damaged?",
+    "What is Service Continuity and how is it measured?",
 ]
 
 
@@ -119,14 +120,17 @@ def answer_project_question(
             "8. Recovery Verification & Failback Hold."
         )
 
-    # 8. Strategy comparison
-    if any(k in q for k in ("compar", "conventional", "none", "proposed", "experiment", "benchmark", "evidence", "seed")):
+    # 8. Service Continuity & Limp-Home safety precautions
+    if any(k in q for k in ("continuity", "limp", "precaution", "bare minimum", "safe", "shift", "damage")):
         return (
-            "**Fair Paired Strategy Comparison (`Benchmark & Evidence`):**\n"
-            "- **`No Recovery (none)`**: Measures true unmitigated fault impact.\n"
-            "- **`Conventional`**: Fixed partner failover + `3 × 100 ms` heartbeat detection without CPU/I/O feasibility checks or degradation.\n"
-            "- **`Proposed` (and `Proposed + Predictive`)**: Multi-signal diagnosis, 6-condition feasibility check, criticality-aware placement, and controlled degradation.\n"
-            "- All strategies run on identical random seeds (same noise, bursts, fault start time, and target) and save metrics + CSV/Markdown reports to SQLite."
+            "**Service Continuity & Bare-Minimum Safety (Limp-Home) Precautions:**\n"
+            "- **Service Continuity** is the percentage of post-fault time that vehicle functions continue delivering valid output (Full or Safe Degraded) without uncontrolled interruption.\n"
+            "- When a zone is damaged, 5 key precautions keep the vehicle running safely:\n"
+            "  1. **Fail-Silent Isolation:** Hardware watchdog cuts off corrupted outputs so a damaged ECU cannot corrupt Ethernet/CAN.\n"
+            "  2. **Smart e-Fuse & Power Domains (`PD1`/`PD2`):** Isolates short circuits to one domain.\n"
+            "  3. **Dual-Wired `P0` Safety I/O (`Class B`):** Keeps wheel-speed/braking sensors reachable across power domains.\n"
+            "  4. **Load Shedding (`P3/P4`):** Drops comfort & infotainment first to preserve power and CPU.\n"
+            "  5. **Controlled Degradation (`Class C`):** Shifts lighting to `reduced_lighting` and doors to `manual_lock` (limp-home) instead of claiming false recovery."
         )
 
     return (

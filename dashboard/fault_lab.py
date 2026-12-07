@@ -99,6 +99,52 @@ def render_fault_lab(isim: InteractiveSim, db: DBManager) -> None:
         for al in sync.get("newly_triggered", [])[:3]:
             st.toast(f"[{al['severity']}] {al['dtc_code']} — {al['affected_zone']} @ t={al['sim_time_s']:.2f}s")
 
+    # 1-Click Fault Scenarios Built From the 4-Zone Model
+    st.markdown("#### Quick Fault Scenarios (From Created Model)")
+    qs1, qs2, qs3, qs4 = st.columns(4)
+    with qs1:
+        if st.button("1. Driver CPU Overload (70%)", width="stretch", key="fl_preset_cpu"):
+            isim.reset(strategy=isim.strategy, seed=isim.seed, fault_id="FREE")
+            if st.session_state.get("alert_mgr"):
+                st.session_state["alert_mgr"].reset_active_session_view()
+            isim.step_seconds(1.0)
+            evt = isim.inject_fault_now("cpu_overload", "DRIVER", severity="High", duration_s=20.0, intensity={"extra_cpu_pct": 70.0, "ramp_s": 1.5})
+            isim.step_seconds(1.5)
+            db.log_fault_event(evt["sim_time_s"], evt["target"], "CPU Overload", "High", 20.0, evt["intensity"], isim.strategy, "Model Preset: Driver CPU Overload")
+            st.rerun()
+    with qs2:
+        if st.button("2. Driver Failure (Limp-Home)", width="stretch", key="fl_preset_ctrl"):
+            isim.reset(strategy=isim.strategy, seed=isim.seed, fault_id="FREE")
+            if st.session_state.get("alert_mgr"):
+                st.session_state["alert_mgr"].reset_active_session_view()
+            isim.step_seconds(1.0)
+            evt = isim.inject_fault_now("ctrl_fail", "DRIVER", severity="Critical", duration_s=None)
+            isim.step_seconds(1.0)
+            db.log_fault_event(evt["sim_time_s"], evt["target"], "Controller Failure", "Critical", None, {}, isim.strategy, "Model Preset: Driver Failure Limp-Home")
+            st.rerun()
+    with qs3:
+        if st.button("3. Front Physical Damage", width="stretch", key="fl_preset_phys"):
+            isim.reset(strategy=isim.strategy, seed=isim.seed, fault_id="FREE")
+            if st.session_state.get("alert_mgr"):
+                st.session_state["alert_mgr"].reset_active_session_view()
+            isim.step_seconds(1.0)
+            evt = isim.inject_fault_now("phys_damage", "FRONT", severity="Critical", duration_s=None)
+            isim.step_seconds(1.0)
+            db.log_fault_event(evt["sim_time_s"], evt["target"], "Physical Zone Damage", "Critical", None, {}, isim.strategy, "Model Preset: Front Physical Damage")
+            st.rerun()
+    with qs4:
+        if st.button("4. Front Link Isolation (USP)", width="stretch", key="fl_preset_link"):
+            isim.reset(strategy=isim.strategy, seed=isim.seed, fault_id="FREE")
+            if st.session_state.get("alert_mgr"):
+                st.session_state["alert_mgr"].reset_active_session_view()
+            isim.step_seconds(1.0)
+            evt = isim.inject_fault_now("link_down", "FRONT", severity="High", duration_s=15.0)
+            isim.step_seconds(0.8)
+            db.log_fault_event(evt["sim_time_s"], evt["target"], "Link Down (Backbone Isolation)", "High", 15.0, {}, isim.strategy, "Model Preset: Front Link Isolation")
+            st.rerun()
+
+    st.divider()
+
     # Top Playback Controls: Start, Pause, Resume, Step, Reset
     st.markdown("#### Simulation Execution Controls")
     b1, b2, b3, b4, b5, b6 = st.columns([1.1, 1.0, 1.0, 1.0, 1.0, 1.4])

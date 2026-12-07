@@ -15,8 +15,8 @@ def navigate_to(page_name: str) -> None:
 
 
 def status_badge_html(status: str) -> str:
-    """Return an HTML status pill badge colored by health state."""
-    fg, bg = STATUS_STYLE.get(status, ("#38BDF8", "rgba(56, 189, 248, 0.14)"))
+    """Return a clean rectangular engineering status badge."""
+    fg, bg = STATUS_STYLE.get(status, ("#1D4ED8", "rgba(29, 78, 216, 0.10)"))
     safe = html.escape(status)
     return (
         f'<span class="ee-badge" style="color:{fg};background-color:{bg};">'
@@ -58,10 +58,10 @@ def render_page_header(
     t_now: float,
     show_home_btn: bool = False,
 ) -> None:
-    """Render a consistent header bar with theme toggle, simulation clock, and status pill."""
+    """Render a clean engineering header bar with clock, system status, and theme toggle."""
     p = get_palette()
     mode = get_theme_mode()
-    col_title, col_status, col_theme = st.columns([3.3, 1.4, 0.8])
+    col_title, col_status, col_theme = st.columns([3.4, 1.35, 0.75])
     with col_title:
         st.markdown(f"### {title}")
         st.caption(subtitle)
@@ -69,27 +69,29 @@ def render_page_header(
         badge = status_badge_html(system_health)
         st.markdown(
             f"""
-            <div style="text-align:right;padding-top:6px;">
-                <div style="font-size:0.75rem;color:{p['text_muted']};margin-bottom:4px;">
-                    SIM CLOCK: <code style="color:{p['accent']};font-weight:600;">t = {t_now:.2f} s</code>
+            <div style="text-align:right;padding-top:4px;">
+                <div style="font-size:0.74rem;color:{p['text_muted']};margin-bottom:4px;font-weight:600;">
+                    SIM TIME: <code style="color:{p['accent']};font-weight:700;">t = {t_now:.2f} s</code>
                 </div>
-                <div>System Health: {badge}</div>
+                <div>System Status: {badge}</div>
             </div>
             """,
             unsafe_allow_html=True,
         )
     with col_theme:
         st.write("")
-        toggle_lbl = "☀️ Light" if mode == "dark" else "🌙 Dark"
-        if st.button(toggle_lbl, key="hdr_theme_toggle", width="stretch", help="Switch between Dark and Light dashboard themes"):
-            st.session_state["theme_mode"] = "light" if mode == "dark" else "dark"
-            st.session_state["_sync_theme_radio"] = True
+        toggle_lbl = "Dark UI" if mode == "light" else "Light UI"
+        if st.button(toggle_lbl, key="hdr_theme_toggle", width="stretch", help="Switch between Light Professional and Dark themes"):
+            st.session_state["theme_mode"] = "dark" if mode == "light" else "light"
             st.rerun()
 
     if show_home_btn:
         if st.button("← Return to System Overview", key=f"back_home_{title}"):
             navigate_to("System Overview")
-    st.divider()
+    st.markdown(
+        f"<div style='margin:4px 0 10px 0;border-bottom:1px solid {p['border']};'></div>",
+        unsafe_allow_html=True,
+    )
 
 
 def render_reset_confirmation(

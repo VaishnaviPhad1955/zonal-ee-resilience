@@ -152,13 +152,12 @@ def main() -> int:
         md_report = _generate_markdown_report(exps_df.iloc[0], runs_df, summary_df)
         check("Phase 4 Markdown report generator produces valid table", "| strategy |" in md_report and "proposed" in md_report)
 
-    # 8. Streamlit AppTest across the M.Tech Platform Modules + Dark/Light Mode
+    # 8. Streamlit AppTest across the 4 Operational Console Modules + Dark/Light Mode
     pages = [
         "System Overview",
         "Zone & Service Telemetry",
         "Fault Injection Lab",
         "Diagnosis & Recovery Engine",
-        "Benchmark & Evidence",
     ]
     at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=25).run()
     check("AppTest initial load (System Overview) succeeds without exception", not at.exception, str(at.exception))
@@ -173,58 +172,28 @@ def main() -> int:
     at.button(key="zm_step_5").click().run()
     check("AppTest Zone switch (DRIVER) + step works", not at.exception, str(at.exception))
 
-    # Exercise Fault Lab injection + Pause
+    # Exercise Fault Lab 1-click preset scenario + Inject Fault + Pause
     at.sidebar.radio(key="sidebar_nav_radio").set_value("Fault Injection Lab").run()
+    at.button(key="fl_preset_ctrl").click().run()
+    check("AppTest Fault Lab 'Driver Failure (Limp-Home)' preset executes cleanly", not at.exception, str(at.exception))
     at.button(key="fl_inject_btn").click().run()
     check("AppTest Fault Lab 'Inject Fault' button executes cleanly", not at.exception, str(at.exception))
     at.button(key="fl_pause").click().run()
     check("AppTest Fault Lab 'Pause Simulation' executes cleanly", not at.exception, str(at.exception))
 
-    # Exercise Diagnosis & Recovery Engine cycle
+    # Exercise Diagnosis & Recovery Engine cycle + Dark/Light toggle + Assistant + Mute
     at.sidebar.radio(key="sidebar_nav_radio").set_value("Diagnosis & Recovery Engine").run()
     at.button(key="rec_run_05").click().run()
     check("AppTest Diagnosis & Recovery 'Run Recovery Cycle' executes cleanly", not at.exception, str(at.exception))
 
-    # Exercise Benchmark & Evidence Config -> Results jump & Light/Dark mode toggle
-    with tempfile.TemporaryDirectory() as tmpdir:
-        db2 = DBManager(Path(tmpdir) / "e2e_ui.db")
-        cfg2 = {
-            "name": "UI E2E Test",
-            "n_zones": 4,
-            "n_services": 16,
-            "fault_id": "CPU-OVL",
-            "fault_target": "FRONT",
-            "fault_severity": "Medium",
-            "duration_s": 35.0,
-            "repetitions": 1,
-            "seed_start": 1000,
-            "strategies": ["none", "conventional", "proposed"],
-        }
-        eid2 = db2.save_experiment_config(cfg2)
-        recs2, tr2 = run_experiment_suite(cfg2)
-        db2.save_experiment_runs(eid2, recs2)
-
-        at2 = AppTest.from_file(str(ROOT / "app.py"), default_timeout=25)
-        at2.session_state["db"] = db2
-        at2.session_state["selected_experiment_id"] = eid2
-        at2.session_state["last_sample_traces"] = tr2
-        at2.session_state["last_sample_exp_id"] = eid2
-        at2.run()
-        at2.sidebar.radio(key="sidebar_nav_radio").set_value("Benchmark & Evidence").run()
-        at2.button(key="exp_goto_results").click().run()
-        check(
-            "AppTest Benchmark 'Open Performance Results' switches cleanly",
-            at2.session_state["bench_active_submode"] == "Performance Results & Evidence" and not at2.exception,
-            str(at2.exception),
-        )
-        at2.sidebar.radio(key="theme_radio").set_value("Dark Mode").run()
-        check("AppTest Dark Mode renders Performance Results cleanly", at2.session_state["theme_mode"] == "dark" and not at2.exception, str(at2.exception))
-        at2.button(key="hdr_theme_toggle").click().run()
-        check("AppTest Header Dark/Light toggle switches back to Light Mode", at2.session_state["theme_mode"] == "light" and not at2.exception, str(at2.exception))
-        at2.sidebar.selectbox(key="helper_bot_preset").set_value("What is happening right now in the simulation?").run()
-        check("AppTest Project Helper Bot answers live query cleanly", "Live State" in at2.session_state["helper_bot_last_a"] and not at2.exception, str(at2.exception))
-        at2.sidebar.button(key="sidebar_test_chime").click().run()
-        check("AppTest Sidebar Test Alert Sound executes cleanly", not at2.exception, str(at2.exception))
+    at.button(key="hdr_theme_toggle").click().run()
+    check("AppTest Dark UI renders Diagnosis & Recovery cleanly", at.session_state["theme_mode"] == "dark" and not at.exception, str(at.exception))
+    at.button(key="hdr_theme_toggle").click().run()
+    check("AppTest Light UI toggle switches back cleanly", at.session_state["theme_mode"] == "light" and not at.exception, str(at.exception))
+    at.sidebar.selectbox(key="helper_bot_preset").set_value("What is happening right now in the simulation?").run()
+    check("AppTest Project Reference Assistant answers live query cleanly", "Live State" in at.session_state["helper_bot_last_a"] and not at.exception, str(at.exception))
+    at.sidebar.button(key="sb_mute_btn").click().run()
+    check("AppTest Sidebar Mute/Unmute Alert toggle executes cleanly", not at.exception, str(at.exception))
 
     failed = sum(1 for r in RESULTS if not r)
     print(f"\n==== {failed} check(s) failed ({len(RESULTS)} total) ====")

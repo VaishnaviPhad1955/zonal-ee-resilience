@@ -142,11 +142,12 @@ def render_recovery_management(isim: InteractiveSim) -> None:
     with k5:
         render_metric_card("Resumed Services", str(cnt["resumed"]), "Healthy", "Restored after clear", "Policy-shed services safely restarted once resources cleared.")
 
-    # Fault Classification & Impact Tabs
-    t_class, t_feas, t_actions, t_logs = st.tabs(
+    # Fault Classification, Impact & Bare-Minimum Limp-Home Safety Tabs
+    t_class, t_feas, t_limp, t_actions, t_logs = st.tabs(
         [
             "Fault Detection & Impact",
             "6-Condition Feasibility & Target Scoring",
+            "Limp-Home & Safety Precautions",
             "Reallocation & Degradation Decisions",
             "Supervisor Decision Log",
         ]
@@ -192,6 +193,48 @@ def render_recovery_management(isim: InteractiveSim) -> None:
                 f"If `{svc_obj.cfg.io_zone}` loses power or controller hardware, physical I/O is unreachable from every other zone, "
                 f"so migration is blocked and controlled degradation (`{svc_obj.cfg.degraded_mode}`) is used."
             )
+
+    with t_limp:
+        st.markdown("##### Bare-Minimum Safety Functionality Shift (Limp-Home Operation)")
+        st.caption(
+            "When a zone controller fails or suffers physical damage, the vehicle maintains bare-minimum "
+            "drivability and safety by shifting functions according to priority and physical I/O reachability."
+        )
+        shift_rows = []
+        for s in sorted(isim.sim.S, key=lambda q: (q.prio, q.id)):
+            home_z = isim.sim.zids[s.home]
+            host_z = "CVC" if s.host == -1 else isim.sim.zids[s.host]
+            if s.prio == 0:
+                limp_role = "PRESERVE (Safety-Critical): Dual-wired Class B I/O -> Hot standby failover"
+            elif s.prio == 1:
+                limp_role = f"LIMP-HOME (Essential): {s.cfg.degraded_mode} via CVC if I/O lost"
+            elif s.prio == 2:
+                limp_role = f"SAFE FALLBACK: {s.cfg.degraded_mode}"
+            else:
+                limp_role = f"SHED / TERMINATE ({s.cfg.degraded_mode}) to free CPU & power"
+            shift_rows.append(
+                {
+                    "Service": s.id,
+                    "Priority": s.cfg.priority,
+                    "Home Zone": home_z,
+                    "Current Host": host_z,
+                    "I/O Class": s.cfg.recoverability,
+                    "Current Mode": s.policy if s.proc == "STOPPED" else s.mode,
+                    "Limp-Home Safety Shift": limp_role,
+                }
+            )
+        st.dataframe(pd.DataFrame(shift_rows), width="stretch", hide_index=True)
+
+        st.markdown("##### 5 Required Engineering Precautions When a Zone Is Damaged")
+        st.markdown(
+            """
+            1. **Fail-Silent Hardware Watchdog & Transceiver Cut-Off:** Forces a corrupted zonal ECU silent so it cannot babble or flood Ethernet/CAN buses while a healthy zone takes over.
+            2. **Smart e-Fuse & Dual-Rail Power Isolation (`PD1` / `PD2`):** Isolates short circuits or thermal power faults within one domain so surviving zones stay powered.
+            3. **Cross-Domain Dual-Wired `P0` Safety Sensors (`Class B`):** Critical wheel-speed / braking inputs (`wheel_front ↔ REAR`, `wheel_driver ↔ PASSENGER`) reach an alternate healthy zone across power domains.
+            4. **Priority-Based Non-Critical Load Shedding (`P3` / `P4`):** Cabin comfort (`comfort`), diagnostics (`diag_front`), and infotainment (`infotain`) shed immediately to protect `P0`/`P1` CPU, memory, and battery budget.
+            5. **Deterministic Degraded Modes & Speed/Torque Cap (`Class C`):** Single-wired actuators (`lamp_*` → `reduced_lighting`, `door_*` → `manual_lock`) shift to deterministic safe states instead of claiming false recovery.
+            """
+        )
 
     with t_actions:
         c1, c2 = st.columns(2)
